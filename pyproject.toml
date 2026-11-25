@@ -5,9 +5,16 @@ build-backend = "maturin"
 [project]
 name = "PyRus"
 requires-python = ">=3.8"
+dependencies = [
+    "httpx>=0.27",
+    "rank_bm25>=0.2.2",
+]
 classifiers = [
     "Programming Language :: Rust",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
 ]
 dynamic = ["version"]
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.6"]

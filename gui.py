@@ -1,0 +1,217 @@
+import asyncio
+import os
+import sys
+
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from orchestrator import analyze_target
+
+
+class AnalysisWorker(QThread):
+    result_ready = Signal(dict)
+    error = Signal(str)
+
+    def __init__(self, file_path: str, parent=None):
+        super().__init__(parent)
+        self.file_path = file_path
+
+    def run(self) -> None:
+        try:
+            report = asyncio.run(analyze_target(self.file_path))
+        except Exception as exc:  # noqa: BLE001
+            self.error.emit(f"{type(exc).__name__}: {exc}")
+            return
+        self.result_ready.emit(report)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("PyRus - Hybrid Malware Analysis")
+        self.resize(780, 580)
+        self.setAcceptDrops(True)
+        self._worker: AnalysisWorker | None = None
+
+        central = QWidget(self)
+        layout = QVBoxLayout(central)
+
+        title = QLabel("PyRus Hybrid Threat Analyzer")
+        title.setStyleSheet("font-size: 18px; font-weight: bold;")
+        layout.addWidget(title)
+
+        subtitle = QLabel(
+            "Rust-native static inspection combined with cloud intelligence and BM25 heuristics."
+        )
+        subtitle.setStyleSheet("color: #666;")
+        layout.addWidget(subtitle)
+
+        file_row = QHBoxLayout()
+        self.path_edit = QLineEdit()
+        self.path_edit.setPlaceholderText("Select or drag a file to analyze...")
+        self.path_edit.setReadOnly(True)
+        self.browse_button = QPushButton("Browse...")
+        self.browse_button.clicked.connect(self.browse_file)
+        file_row.addWidget(self.path_edit, 1)
+        file_row.addWidget(self.browse_button)
+        layout.addLayout(file_row)
+
+        action_row = QHBoxLayout()
+        self.analyze_button = QPushButton("Analyze")
+        self.analyze_button.clicked.connect(self.start_analysis)
+        self.analyze_button.setEnabled(False)
+        action_row.addStretch(1)
+        action_row.addWidget(self.analyze_button)
+        layout.addLayout(action_row)
+
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 0)
+        self.progress.setVisible(False)
+        layout.addWidget(self.progress)
+
+        self.table = QTableWidget(0, 2)
+        self.table.setHorizontalHeaderLabels(["Property", "Value"])
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.table.horizontalHeader().setSectionResizeMode(
+            1, QHeaderView.ResizeMode.Stretch
+        )
+        layout.addWidget(self.table, 1)
+
+        self.setCentralWidget(central)
+        self.statusBar().showMessage("Ready")
+
+    def browse_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Select file to analyze")
+        if path:
+            self.set_file(path)
+
+    def set_file(self, path: str) -> None:
+        self.path_edit.setText(path)
+        self.analyze_button.setEnabled(os.path.isfile(path))
+        self.statusBar().showMessage(f"Selected: {path}")
+
+    def dragEnterEvent(self, event) -> None:
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:
+        urls = event.mimeData().urls()
+        if urls:
+            path = urls[0].toLocalFile()
+            if path and os.path.isfile(path):
+                self.set_file(path)
+                event.acceptProposedAction()
+
+    def start_analysis(self) -> None:
+        path = self.path_edit.text().strip()
+        if not path or not os.path.isfile(path):
+            QMessageBox.warning(self, "No file", "Please choose a valid file first.")
+            return
+
+        self.analyze_button.setEnabled(False)
+        self.browse_button.setEnabled(False)
+        self.progress.setVisible(True)
+        self.table.setRowCount(0)
+        self.statusBar().showMessage(f"Analyzing {path}...")
+
+        self._worker = AnalysisWorker(path, self)
+        self._worker.result_ready.connect(self.on_result)
+        self._worker.error.connect(self.on_error)
+        self._worker.finished.connect(self.on_finished)
+        self._worker.start()
+
+    def on_result(self, report: dict) -> None:
+        static = report.get("static_analysis", {})
+        cloud = report.get("cloud_intelligence", {})
+        score = report.get("scoring", {})
+
+        imports = static.get("suspicious_imports", [])
+        if cloud.get("found"):
+            cloud_value = cloud.get("signature", "Known malware")
+            reporter = cloud.get("reporter", "N/A")
+        else:
+            cloud_value = cloud.get("status") or cloud.get("error") or "No match"
+            reporter = "N/A"
+
+        rows = [
+            ("SHA-256", static.get("sha256", "")),
+            ("Entropy", f'{static.get("entropy", 0.0):.2f} / 8.0'),
+            ("File size", f'{static.get("file_size", 0):,} bytes'),
+            ("PE file", "Yes" if static.get("is_pe") else "No"),
+            ("64-bit", "Yes" if static.get("is_64bit") else "No"),
+            ("Suspicious imports", ", ".join(imports) if imports else "None"),
+            ("Deterministic score", f'{score.get("deterministic_score", 0)}/100'),
+            ("BM25 score", f'{score.get("bm25_score", 0)}/100'),
+            ("Combined threat", f'{score.get("final_score", 0)}%'),
+            ("Verdict", score.get("verdict", "UNKNOWN")),
+            ("Cloud intelligence", cloud_value),
+            ("Reporter", reporter),
+        ]
+
+        self.table.setRowCount(len(rows))
+        for row, (name, value) in enumerate(rows):
+            self.table.setItem(row, 0, QTableWidgetItem(name))
+            item = QTableWidgetItem(str(value))
+            if name == "Verdict":
+                item.setForeground(self._verdict_color(score.get("verdict", "")))
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
+            self.table.setItem(row, 1, item)
+
+        self.statusBar().showMessage(
+            f'Analysis complete - {score.get("final_score", 0)}% '
+            f'[{score.get("verdict", "UNKNOWN")}]'
+        )
+
+    @staticmethod
+    def _verdict_color(verdict: str) -> QColor:
+        if verdict == "MALICIOUS":
+            return QColor("#c0392b")
+        if verdict.startswith("SUSPICIOUS"):
+            return QColor("#d68910")
+        if verdict == "CLEAN":
+            return QColor("#1e8449")
+        return QColor("#2c3e50")
+
+    def on_error(self, message: str) -> None:
+        self.statusBar().showMessage("Analysis failed")
+        QMessageBox.critical(self, "Analysis failed", message)
+
+    def on_finished(self) -> None:
+        self.progress.setVisible(False)
+        self.browse_button.setEnabled(True)
+        self.analyze_button.setEnabled(os.path.isfile(self.path_edit.text().strip()))
+        self._worker = None
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
