@@ -1,7 +1,6 @@
 import asyncio
 import os
 import sys
-
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -20,7 +19,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
 from orchestrator import analyze_target
 
 
@@ -35,7 +33,7 @@ class AnalysisWorker(QThread):
     def run(self) -> None:
         try:
             report = asyncio.run(analyze_target(self.file_path))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             self.error.emit(f"{type(exc).__name__}: {exc}")
             return
         self.result_ready.emit(report)

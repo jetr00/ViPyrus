@@ -6,36 +6,28 @@ from bm25_engine import ThreatBM25Matcher
 bm25_matcher = ThreatBM25Matcher()
 
 def calculate_threat_score(static_data: dict, cloud_data: dict) -> dict:
-    # 1. Deterministic Score (0 - 100)
     det_score = 0
 
-    # Cloud Intelligence Hit
     if cloud_data.get("found"):
         det_score += 70
 
-    # High Entropy Check
     entropy = static_data.get("entropy", 0.0)
     if entropy > 7.2:
         det_score += 20
     elif entropy > 6.8:
         det_score += 10
 
-    # Suspicious API Imports (Count length of array)
     imports = static_data.get("suspicious_imports", [])
     det_score += min(len(imports) * 10, 20)
-    
-    # Score Cap
+
     det_score = min(det_score, 100)
 
-    # 2. BM25 Similarity Score (0 - 100)
     tokens = static_data.get("suspicious_imports", [])
     bm25_ratio = bm25_matcher.calculate_similarity_score(tokens)
     bm25_score = int(bm25_ratio * 100)
 
-    # 3. Final Weight (60% Deterministic + 40% BM25)
     final_score = int((det_score * 0.60) + (bm25_score * 0.40))
 
-    # Override: Direct cloud signature hit sets high confidence
     if cloud_data.get("found"):
         final_score = max(final_score, 85)
 
@@ -76,7 +68,7 @@ if __name__ == "__main__":
     report = asyncio.run(analyze_target(target))
     s = report["scoring"]
     
-    print("--- SENTINEL HYBRID ANALYSIS VERDICT ---")
+    print("SENTINEL HYBRID ANALYSIS VERDICT")
     print(f"Target:               {target}")
     print(f"SHA-256:              {report['static_analysis']['sha256'][:24]}...")
     print(f"Entropy:              {report['static_analysis']['entropy']:.2f} / 8.0")

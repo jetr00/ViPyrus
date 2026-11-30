@@ -1,98 +1,120 @@
-/target
+# ---------------------------------------------------------------------------
+# PyRus .gitignore
+# Covers Linux + Windows builds, Python/Rust tooling, IDEs, and secrets.
+# ---------------------------------------------------------------------------
 
-# Byte-compiled / optimized / DLL files
-__pycache__/
-.pytest_cache/
-*.py[cod]
-
-# C extensions
+# ---- Rust / maturin ----
+target/
+**/*.rs.bk
+.maturin/
+*.pyd
+*.pdb
+*.dll
+*.lib
+*.exp
 *.so
+*.dylib
+# Keep Cargo.lock committed for reproducible builds.
 
-# Distribution / packaging
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
 .Python
-.venv/
-env/
-bin/
 build/
-develop-eggs/
 dist/
-eggs/
-lib/
-lib64/
-parts/
 sdist/
-var/
-include/
-man/
-venv/
+wheels/
+*.whl
 *.egg-info/
-.installed.cfg
+.eggs/
 *.egg
-
-# Installer logs
+*.egg-link
+pip-wheel-metadata/
+develop-eggs/
+.installed.cfg
 pip-log.txt
 pip-delete-this-directory.txt
 pip-selfcheck.json
 
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.coverage
-.cache
-nosetests.xml
-coverage.xml
-
-# Translations
-*.mo
-
-# Mr Developer
-.mr.developer.cfg
-.project
-.pydevproject
-
-# Rope
-.ropeproject
-
-# Django stuff:
-*.log
-*.pot
-
-.DS_Store
-
-# Sphinx documentation
-docs/_build/
-
-# PyCharm
-.idea/
-
-# VSCode
-.vscode/
-
-# Pyenv
+# ---- Virtual environments (Linux, Windows, macOS) ----
+.venv/
+.venv-*/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
 .python-version
 
-# Sensitive information
+# ---- Tests, coverage, lint, typing ----
+.pytest_cache/
+.tox/
+.nox/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+coverage.json
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+.pyre/
+.pytype/
+.pyright/
+
+# ---- Logs and temporary files ----
+*.log
+logs/
+.cache/
+tmp/
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# ---- IDEs and operating systems ----
+.idea/
+.vscode/
+.fleet/
+.history/
+.vs/
+.settings/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Malware samples / test binaries ----
+# Never commit live samples or executable test fixtures.
+samples/
+test_samples/
+malware/
+corpus/
+quarantine/
+*.exe
+*.dll
+*.sys
+*.scr
+*.msi
+*.cpl
+*.ocx
+*.drv
+*.com
+
+# ---- Secrets and credentials (never commit) ----
 .env
 .env.*
+!.env.example
 *.env
+secrets/
 secrets.*
+credentials/
 credentials.*
 config.local.*
-*.pem
-*.key
-*.p12
-*.pfx
-*.crt
-*.cer
-id_rsa
-id_ed25519
-*.kdbx
-*.jks
-
-# Sensitive information / secrets (never commit these)
-.env
-.env.*
-*.env
 *.pem
 *.key
 *.p12
@@ -102,14 +124,12 @@ id_ed25519
 *.der
 *.jks
 *.keystore
-secrets/
-credentials/
+*.kdbx
 *.secret
 *_secret.*
 *token*.txt
-*.log
-id_rsa
-id_ed25519
+id_rsa*
+id_ed25519*
 .aws/
 .azure/
 .gcp/
@@ -120,3 +140,6 @@ id_ed25519
 *.sqlite3
 *.db
 
+# ---- Docs build ----
+docs/_build/
+site/

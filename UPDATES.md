@@ -1,0 +1,52 @@
+# PyRus Updates
+
+Shared log for work done across machines. Pull before editing, add a new entry
+at the top of the work log, then commit and push so the other machines see it.
+
+## How to use
+
+1. `git pull`
+2. Add a dated entry under **Work log** (newest first) with the machine name.
+3. Tick off or remove finished items under **Pending work**.
+4. Commit with a short, relevant message, e.g. `docs: update cross-machine log`.
+
+## Pending work
+
+- [ ] **MalwareBazaar authentication** — the API now requires an `Auth-Key`
+      header (unauthenticated calls return `{"error": "Unauthorized"}`).
+      Read the key from an `ABUSE_CH_API_KEY` environment variable, send it as
+      `Auth-Key`, and report auth/API failures separately from "not found" in
+      `threat_intel.py`.
+- [ ] **PyPI name collision** — `pyrus` is already taken on PyPI by an unrelated
+      package (v1.1.1). Rename the distribution before enabling the release
+      publish step in CI.
+- [ ] **Sync BM25 profiles with Rust API list** — `src/lib.rs` only collects 5
+      API names, but `bm25_engine.py` profiles reference 15. Ten tokens can
+      never match; the ransomware profile is effectively dead.
+- [ ] **Package the Python app** — the wheel currently contains only the native
+      `pyrus` extension. Move the Python modules into a package and add
+      `[project.scripts]` so `pip install` provides the GUI/CLI.
+- [ ] **Docs and metadata** — add README, LICENSE, project description, and set
+      `requires-python = ">=3.10"` (PySide6 6.12 requires 3.10+).
+- [ ] **Tests and CI checks** — add pytest, ruff, `cargo fmt --check`, and
+      clippy; CI currently only builds wheels.
+- [ ] **GUI robustness** — wait for a running `QThread` on window close, delete
+      finished workers, and consider `py.allow_threads` for large-file parsing.
+
+## Work log
+
+### 2026-12-01 — repo hygiene (WSL)
+
+- Added this cross-machine updates log.
+- Expanded `.gitignore` to cover Linux/Windows virtualenvs, Rust/maturin and
+  Python build output, test/lint/type caches, IDE/OS files, sample binaries,
+  and secret files.
+- Ran a sensitive-data scan across tracked files and full git history:
+  no API keys, tokens, passwords, private keys, or credential files found.
+  The only credential reference is `${{ secrets.PYPI_API_TOKEN }}` in
+  `.github/workflows/CI.yml`, which is a GitHub Actions secret reference, not
+  a value.
+- Committed the existing local edits that removed comments/docstrings from
+  `bm25_engine.py`, `gui.py`, `orchestrator.py`, and `threat_intel.py`.
+- Confirmed the Windows environment (`.venv-win`, Python 3.12.10) is built and
+  now ignored by git.

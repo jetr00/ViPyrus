@@ -4,10 +4,6 @@ import asyncio
 MALWARE_BAZAAR_URL = "https://mb-api.abuse.ch/api/v1"
 
 async def check_malware_bazaar(sha256_hash: str) -> dict:
-    """
-    Asynchronously queries MalwareBazaar for a given SHA-256 hash.
-    Returns intelligence details or a clean/not-found status.
-    """
     payload = {
         'query': 'get_info',
         'hash': sha256_hash

@@ -18,10 +18,8 @@ class ThreatBM25Matcher:
         if not extracted_tokens:
             return 0.0
 
-        # Query index with targets binary extracted imports
         scores = self.bm25.get_scores(extracted_tokens)
         max_scores = max(scores) if len(scores) > 0 else 0.0
 
-        # Normalize score
         normalized = min(max_scores / 5.0, 1.0)
         return round(normalized, 2)
