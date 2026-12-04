@@ -19,9 +19,11 @@ at the top of the work log, then commit and push so the other machines see it.
 - [ ] **PyPI name collision** — `pyrus` is already taken on PyPI by an unrelated
       package (v1.1.1). Rename the distribution before enabling the release
       publish step in CI.
-- [ ] **Sync BM25 profiles with Rust API list** — `src/lib.rs` only collects 5
-      API names, but `bm25_engine.py` profiles reference 15. Ten tokens can
-      never match; the ransomware profile is effectively dead.
+- [x] **Sync BM25 profiles with Rust API list** — completed 2026-12-04 via
+      Option A: `src/lib.rs` now collects all 15 APIs referenced by
+      `MALWARE_PROFILES`. Verified on Windows with signed binaries; the
+      ransomware and stealer profiles can now match. Option B (return every
+      import and filter in Python, normalizing A/W variants) is deferred.
 - [ ] **Package the Python app** — the wheel currently contains only the native
       `pyrus` extension. Move the Python modules into a package and add
       `[project.scripts]` so `pip install` provides the GUI/CLI.
@@ -33,6 +35,20 @@ at the top of the work log, then commit and push so the other machines see it.
       finished workers, and consider `py.allow_threads` for large-file parsing.
 
 ## Work log
+
+### 2026-12-04 — BM25/Rust API sync (WSL/Windows)
+
+- Expanded `dangerous_apis` in `src/lib.rs` from 5 to 15 names so every token
+  in `bm25_engine.py`'s `MALWARE_PROFILES` can reach the BM25 matcher.
+- Rebuilt and verified the Windows extension: signed binaries now report the
+  previously unreachable APIs (e.g. `certutil.exe` returns the full ransomware
+  profile).
+- Confirmed all three profiles score; a perfect match normalizes to 0.51.
+- Checked 19 signed System32 binaries: all remain `CLEAN`. API matches alone do
+  not flip the verdict, which is intentional because several profile APIs are
+  generic (`FindFirstFileW`, `DeleteFileW`, `VirtualAlloc`).
+- Option B (return every import and filter in Python, normalize A/W variants)
+  is deferred.
 
 ### 2026-12-04 — cloud error verdicts (WSL)
 

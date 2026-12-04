@@ -47,11 +47,21 @@ fn inspect_file<'py>(py: Python<'py>, file_path: &str) -> PyResult<Bound<'py, Py
     let mut suspicious_imports: Vec<String> = Vec::new();
 
     let dangerous_apis = [
-        "VirtualAlloc", 
-        "WriteProcessMemory", 
-        "CreateRemoteThread", 
-        "VirtualProtect", 
-        "InternetOpenA"
+        "VirtualAlloc",
+        "WriteProcessMemory",
+        "CreateRemoteThread",
+        "VirtualProtect",
+        "InternetOpenA",
+        "NtUnmapViewOfSection",
+        "CryptAcquireContextW",
+        "CryptEncrypt",
+        "FindFirstFileW",
+        "FindNextFileW",
+        "DeleteFileW",
+        "HttpSendRequestA",
+        "GetClipboardData",
+        "RegOpenKeyExA",
+        "InternetConnectA",
     ];
 
     if let Ok(pe) = PE::parse(&bytes) {
