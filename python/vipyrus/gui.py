@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from orchestrator import analyze_target
+from .orchestrator import analyze_target
 
 
 class AnalysisWorker(QThread):

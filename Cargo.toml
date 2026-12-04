@@ -8,6 +8,6 @@ name = "vipyrus"
 crate-type = ["cdylib"]
 
 [dependencies]
-pyo3 = { version = "0.29.0", features = ["extension-module"] }
+pyo3 = { version = "0.29.0", features = ["extension-module", "abi3-py310"] }
 goblin = "0.9"
 sha2 = "0.10"

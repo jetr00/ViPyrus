@@ -88,7 +88,7 @@ fn inspect_file<'py>(py: Python<'py>, file_path: &str) -> PyResult<Bound<'py, Py
 }
 
 #[pymodule]
-fn vipyrus(m: &Bound<'_, PyModule>) -> PyResult<()> {
+fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(inspect_file, m)?)?;
     Ok(())
 }

@@ -25,17 +25,28 @@ at the top of the work log, then commit and push so the other machines see it.
       `MALWARE_PROFILES`. Verified on Windows with signed binaries; the
       ransomware and stealer profiles can now match. Option B (return every
       import and filter in Python, normalizing A/W variants) is deferred.
-- [ ] **Package the Python app** — the wheel currently contains only the native
-      `vipyrus` extension. Move the Python modules into a package and add
-      `[project.scripts]` so `pip install` provides the GUI/CLI.
-- [ ] **Docs and metadata** — add README, LICENSE, project description, and set
-      `requires-python = ">=3.10"` (PySide6 6.12 requires 3.10+).
+- [x] **Package the Python app** — completed 2026-12-04. Python modules now live
+      in `python/vipyrus/`, the native extension is `vipyrus._native`, and the
+      wheel provides `vipyrus` and `vipyrus-gui` console scripts.
+- [ ] **Docs and metadata** — add README, LICENSE, and project description.
 - [ ] **Tests and CI checks** — add pytest, ruff, `cargo fmt --check`, and
       clippy; CI currently only builds wheels.
 - [ ] **GUI robustness** — wait for a running `QThread` on window close, delete
       finished workers, and consider `py.allow_threads` for large-file parsing.
 
 ## Work log
+
+### 2026-12-04 — package the Python app (WSL/Windows)
+
+- Moved `orchestrator.py`, `threat_intel.py`, `bm25_engine.py`, and `gui.py`
+  into `python/vipyrus/`.
+- Exposed the Rust extension as `vipyrus._native` and re-exported
+  `inspect_file` from the package.
+- Added `vipyrus` and `vipyrus-gui` console scripts and raised
+  `requires-python` to 3.10.
+- Enabled pyo3 `abi3-py310`, so one wheel supports Python 3.10 and newer.
+- Built and installed the wheel in both environments; verified the CLI, GUI
+  imports, and wheel contents.
 
 ### 2026-12-04 — rename to ViPyrus (WSL/Windows)
 

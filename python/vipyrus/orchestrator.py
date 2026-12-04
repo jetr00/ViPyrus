@@ -1,7 +1,9 @@
 import asyncio
-import vipyrus
-from threat_intel import check_malware_bazaar
-from bm25_engine import ThreatBM25Matcher
+import sys
+
+from ._native import inspect_file
+from .threat_intel import check_malware_bazaar
+from .bm25_engine import ThreatBM25Matcher
 
 bm25_matcher = ThreatBM25Matcher()
 
@@ -61,7 +63,7 @@ def calculate_threat_score(static_data: dict, cloud_data: dict) -> dict:
 
 async def analyze_target(file_path: str) -> dict:
     print(f"[1/3] Running Rust Native Inspection on: {file_path}...")
-    static_report = vipyrus.inspect_file(file_path)
+    static_report = inspect_file(file_path)
 
     print(f"[2/3] Querying Threat Intelligence APIs for SHA256: {static_report['sha256'][:16]}...")
     cloud_report = await check_malware_bazaar(static_report['sha256'])
@@ -76,9 +78,9 @@ async def analyze_target(file_path: str) -> dict:
     }
 
 
-if __name__ == "__main__":
-    import sys
-    target = sys.executable if len(sys.argv) < 2 else sys.argv[1]
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    target = sys.executable if not args else args[0]
 
     report = asyncio.run(analyze_target(target))
     s = report["scoring"]
@@ -99,3 +101,7 @@ if __name__ == "__main__":
     print(f"BM25 Matching Score:  {s['bm25_score']}/100")
     print(f"Cloud Intelligence:   {cloud_summary}")
     print(f"COMBINED THREAT:      {s['final_score']}% [{s['verdict']}]")
+
+
+if __name__ == "__main__":
+    main()
