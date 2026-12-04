@@ -12,6 +12,34 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ## Pending work
 
+### Next session
+
+- [ ] **README and project metadata** — add a README covering install,
+      `ABUSE_CH_API_KEY`, CLI/GUI usage, architecture, and the MIT license;
+      add `description`, `readme`, `authors`, and `project.urls` to
+      `pyproject.toml`; remove the PyPy classifier (the abi3 wheel is
+      CPython-only).
+- [ ] **Tests and CI checks** — add pytest for scoring paths, BM25 profiles,
+      and mocked MalwareBazaar responses; Rust tests for entropy and PE parsing;
+      run ruff, `cargo fmt --check`, and clippy; add a separate
+      `.github/workflows/tests.yml` because `CI.yml` is maturin-generated.
+- [ ] **GUI robustness** — wait for a running `QThread` on window close,
+      `deleteLater()` finished workers, and use `py.allow_threads` for
+      large-file parsing.
+- [ ] **First PyPI release** — configure `PYPI_API_TOKEN` or trusted
+      publishing, tag `v0.1.0`, verify `pip install vipyrus`, and claim the
+      `vipyrus` name.
+
+### Later
+
+- [ ] **BM25 Option B** — return every import from Rust, filter in Python, and
+      normalize A/W variants.
+- [ ] **Repo polish** — split `requirements.txt` into runtime/dev, add GitHub
+      description/topics/screenshots, and optionally rename the local `pyrus`
+      folder (requires recreating both venvs).
+
+### Completed
+
 - [x] **MalwareBazaar authentication** — completed 2026-12-04. `threat_intel.py`
       reads `ABUSE_CH_API_KEY`, sends the `Auth-Key` header, and reports
       auth/API failures separately from "not found". Validated live with a
@@ -23,19 +51,24 @@ at the top of the work log, then commit and push so the other machines see it.
 - [x] **Sync BM25 profiles with Rust API list** — completed 2026-12-04 via
       Option A: `src/lib.rs` now collects all 15 APIs referenced by
       `MALWARE_PROFILES`. Verified on Windows with signed binaries; the
-      ransomware and stealer profiles can now match. Option B (return every
-      import and filter in Python, normalizing A/W variants) is deferred.
+      ransomware and stealer profiles can now match. Option B is tracked under
+      Later.
 - [x] **Package the Python app** — completed 2026-12-04. Python modules now live
       in `python/vipyrus/`, the native extension is `vipyrus._native`, and the
       wheel provides `vipyrus` and `vipyrus-gui` console scripts.
-- [ ] **Docs and metadata** — add README and project description. The MIT
-      license is in place.
-- [ ] **Tests and CI checks** — add pytest, ruff, `cargo fmt --check`, and
-      clippy; CI currently only builds wheels.
-- [ ] **GUI robustness** — wait for a running `QThread` on window close, delete
-      finished workers, and consider `py.allow_threads` for large-file parsing.
+- [x] **MIT license** — completed 2026-12-04. `LICENSE` contains the MIT text;
+      `pyproject.toml` declares `license = "MIT"` and includes the license file
+      in the wheel metadata.
 
 ## Work log
+
+### 2026-12-04 — session wrap-up (WSL)
+
+- Updated the pending work list and recorded the next-session priorities.
+- Current state: `main` synced at `2d8ba25`; WSL and Windows builds pass;
+  `vipyrus` wheels include the CLI, GUI modules, and MIT license.
+- Next up: README/metadata, tests/CI, GUI robustness, then the first PyPI
+  release.
 
 ### 2026-12-04 — add MIT license
 
