@@ -42,7 +42,7 @@ class AnalysisWorker(QThread):
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("PyRus - Hybrid Malware Analysis")
+        self.setWindowTitle("ViPyrus - Hybrid Malware Analysis")
         self.resize(780, 580)
         self.setAcceptDrops(True)
         self._worker: AnalysisWorker | None = None
@@ -50,7 +50,7 @@ class MainWindow(QMainWindow):
         central = QWidget(self)
         layout = QVBoxLayout(central)
 
-        title = QLabel("PyRus Hybrid Threat Analyzer")
+        title = QLabel("ViPyrus Hybrid Threat Analyzer")
         title.setStyleSheet("font-size: 18px; font-weight: bold;")
         layout.addWidget(title)
 

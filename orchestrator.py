@@ -1,5 +1,5 @@
 import asyncio
-import pyrus
+import vipyrus
 from threat_intel import check_malware_bazaar
 from bm25_engine import ThreatBM25Matcher
 
@@ -61,7 +61,7 @@ def calculate_threat_score(static_data: dict, cloud_data: dict) -> dict:
 
 async def analyze_target(file_path: str) -> dict:
     print(f"[1/3] Running Rust Native Inspection on: {file_path}...")
-    static_report = pyrus.inspect_file(file_path)
+    static_report = vipyrus.inspect_file(file_path)
 
     print(f"[2/3] Querying Threat Intelligence APIs for SHA256: {static_report['sha256'][:16]}...")
     cloud_report = await check_malware_bazaar(static_report['sha256'])
@@ -91,7 +91,7 @@ if __name__ == "__main__":
     else:
         cloud_summary = cloud.get("status", "No match")
 
-    print("SENTINEL HYBRID ANALYSIS VERDICT")
+    print("VIPYRUS HYBRID ANALYSIS VERDICT")
     print(f"Target:               {target}")
     print(f"SHA-256:              {report['static_analysis']['sha256'][:24]}...")
     print(f"Entropy:              {report['static_analysis']['entropy']:.2f} / 8.0")

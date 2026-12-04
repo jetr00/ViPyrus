@@ -1,10 +1,10 @@
 [package]
-name = "pyrus"
+name = "vipyrus"
 version = "0.1.0"
 edition = "2024"
 
 [lib]
-name = "pyrus"
+name = "vipyrus"
 crate-type = ["cdylib"]
 
 [dependencies]

@@ -1,4 +1,4 @@
-# PyRus Updates
+# ViPyrus Updates
 
 Shared log for work done across machines. Pull before editing, add a new entry
 at the top of the work log, then commit and push so the other machines see it.
@@ -16,16 +16,17 @@ at the top of the work log, then commit and push so the other machines see it.
       reads `ABUSE_CH_API_KEY`, sends the `Auth-Key` header, and reports
       auth/API failures separately from "not found". Validated live with a
       known hash and with a missing key.
-- [ ] **PyPI name collision** — `pyrus` is already taken on PyPI by an unrelated
-      package (v1.1.1). Rename the distribution before enabling the release
-      publish step in CI.
+- [x] **PyPI name collision** — completed 2026-12-04. Renamed the distribution
+      and native module to `vipyrus` (available on PyPI). The existing `pyrus`
+      package installs a top-level `pyrus.py`, so the import name was renamed
+      too.
 - [x] **Sync BM25 profiles with Rust API list** — completed 2026-12-04 via
       Option A: `src/lib.rs` now collects all 15 APIs referenced by
       `MALWARE_PROFILES`. Verified on Windows with signed binaries; the
       ransomware and stealer profiles can now match. Option B (return every
       import and filter in Python, normalizing A/W variants) is deferred.
 - [ ] **Package the Python app** — the wheel currently contains only the native
-      `pyrus` extension. Move the Python modules into a package and add
+      `vipyrus` extension. Move the Python modules into a package and add
       `[project.scripts]` so `pip install` provides the GUI/CLI.
 - [ ] **Docs and metadata** — add README, LICENSE, project description, and set
       `requires-python = ">=3.10"` (PySide6 6.12 requires 3.10+).
@@ -35,6 +36,14 @@ at the top of the work log, then commit and push so the other machines see it.
       finished workers, and consider `py.allow_threads` for large-file parsing.
 
 ## Work log
+
+### 2026-12-04 — rename to ViPyrus (WSL/Windows)
+
+- Renamed the distribution and native extension from `PyRus`/`pyrus` to
+  `vipyrus`, avoiding the PyPI `pyrus` package (which installs `pyrus.py`).
+- Updated `Cargo.toml`, `src/lib.rs` (`#[pymodule]`), `pyproject.toml`,
+  `orchestrator.py`, and the GUI/CLI branding.
+- Rebuilt both environments and verified `import vipyrus` and PE inspection.
 
 ### 2026-12-04 — BM25/Rust API sync (WSL/Windows)
 
