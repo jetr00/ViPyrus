@@ -12,11 +12,10 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ## Pending work
 
-- [ ] **MalwareBazaar authentication** — the API now requires an `Auth-Key`
-      header (unauthenticated calls return `{"error": "Unauthorized"}`).
-      Read the key from an `ABUSE_CH_API_KEY` environment variable, send it as
-      `Auth-Key`, and report auth/API failures separately from "not found" in
-      `threat_intel.py`.
+- [x] **MalwareBazaar authentication** — completed 2026-12-04. `threat_intel.py`
+      reads `ABUSE_CH_API_KEY`, sends the `Auth-Key` header, and reports
+      auth/API failures separately from "not found". Validated live with a
+      known hash and with a missing key.
 - [ ] **PyPI name collision** — `pyrus` is already taken on PyPI by an unrelated
       package (v1.1.1). Rename the distribution before enabling the release
       publish step in CI.
@@ -34,6 +33,18 @@ at the top of the work log, then commit and push so the other machines see it.
       finished workers, and consider `py.allow_threads` for large-file parsing.
 
 ## Work log
+
+### 2026-12-04 — MalwareBazaar authentication (WSL)
+
+- `threat_intel.py` now reads `ABUSE_CH_API_KEY` from the environment and sends
+  it as the `Auth-Key` header.
+- Fixed the endpoint redirect (`/api/v1/`), enabled redirect following, and
+  added handling for timeouts, HTTP errors, invalid JSON, API errors, empty
+  results, `hash_not_found`, and rejected keys.
+- Added `.env.example` with a placeholder; the real `.env` is gitignored.
+- Validated live with a known hash (returned `AgentTesla`) and confirmed the
+  missing-key path returns a clear configuration error instead of a false
+  "No threat match".
 
 ### 2026-12-01 — repo hygiene (WSL)
 
