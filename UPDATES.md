@@ -34,6 +34,16 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ## Work log
 
+### 2026-12-04 — cloud error verdicts (WSL)
+
+- `calculate_threat_score` now tracks `cloud_state` as `hit`, `not_found`, or
+  `error`.
+- A cloud lookup failure produces `UNKNOWN` instead of `CLEAN` when the
+  static/BM25 evidence is weak.
+- The GUI shows the cloud status and error details; the CLI prints the cloud
+  intelligence result.
+- Fixed the GUI fallback so a missing cloud state cannot crash the result view.
+
 ### 2026-12-04 — MalwareBazaar authentication (WSL)
 
 - `threat_intel.py` now reads `ABUSE_CH_API_KEY` from the environment and sends

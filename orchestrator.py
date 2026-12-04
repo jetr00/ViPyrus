@@ -5,8 +5,18 @@ from bm25_engine import ThreatBM25Matcher
 
 bm25_matcher = ThreatBM25Matcher()
 
+
+def fn_cloud_state(cloud_data: dict) -> str:
+    if cloud_data.get("found"):
+        return "hit"
+    if cloud_data.get("error"):
+        return "error"
+    return "not_found"
+
+
 def calculate_threat_score(static_data: dict, cloud_data: dict) -> dict:
     det_score = 0
+    cloud_state = fn_cloud_state(cloud_data)
 
     if cloud_data.get("found"):
         det_score += 70
@@ -35,6 +45,8 @@ def calculate_threat_score(static_data: dict, cloud_data: dict) -> dict:
         verdict = "MALICIOUS"
     elif final_score >= 35:
         verdict = "SUSPICIOUS / PACKED"
+    elif cloud_state == "error":
+        verdict = "UNKNOWN"
     else:
         verdict = "CLEAN"
 
@@ -42,8 +54,10 @@ def calculate_threat_score(static_data: dict, cloud_data: dict) -> dict:
         "final_score": final_score,
         "deterministic_score": det_score,
         "bm25_score": bm25_score,
-        "verdict": verdict
+        "verdict": verdict,
+        "cloud_state": cloud_state,
     }
+
 
 async def analyze_target(file_path: str) -> dict:
     print(f"[1/3] Running Rust Native Inspection on: {file_path}...")
@@ -61,17 +75,27 @@ async def analyze_target(file_path: str) -> dict:
         "scoring": scoring
     }
 
+
 if __name__ == "__main__":
     import sys
     target = sys.executable if len(sys.argv) < 2 else sys.argv[1]
-    
+
     report = asyncio.run(analyze_target(target))
     s = report["scoring"]
-    
+
+    cloud = report["cloud_intelligence"]
+    if cloud.get("found"):
+        cloud_summary = f'{cloud.get("signature", "Known malware")} (hit)'
+    elif cloud.get("error"):
+        cloud_summary = f'ERROR - {cloud["error"]}'
+    else:
+        cloud_summary = cloud.get("status", "No match")
+
     print("SENTINEL HYBRID ANALYSIS VERDICT")
     print(f"Target:               {target}")
     print(f"SHA-256:              {report['static_analysis']['sha256'][:24]}...")
     print(f"Entropy:              {report['static_analysis']['entropy']:.2f} / 8.0")
     print(f"Deterministic Score:  {s['deterministic_score']}/100")
     print(f"BM25 Matching Score:  {s['bm25_score']}/100")
+    print(f"Cloud Intelligence:   {cloud_summary}")
     print(f"COMBINED THREAT:      {s['final_score']}% [{s['verdict']}]")

@@ -1,7 +1,7 @@
 import asyncio
 import os
 import sys
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QApplication,
@@ -143,11 +143,15 @@ class MainWindow(QMainWindow):
         static = report.get("static_analysis", {})
         cloud = report.get("cloud_intelligence", {})
         score = report.get("scoring", {})
+        cloud_state = score.get("cloud_state") or "unknown"
 
         imports = static.get("suspicious_imports", [])
         if cloud.get("found"):
-            cloud_value = cloud.get("signature", "Known malware")
+            cloud_value = f'{cloud.get("signature", "Known malware")} (hit)'
             reporter = cloud.get("reporter", "N/A")
+        elif cloud_state == "error":
+            cloud_value = f'Unavailable - {cloud.get("error", "unknown error")}'
+            reporter = "N/A"
         else:
             cloud_value = cloud.get("status") or cloud.get("error") or "No match"
             reporter = "N/A"
@@ -163,6 +167,7 @@ class MainWindow(QMainWindow):
             ("BM25 score", f'{score.get("bm25_score", 0)}/100'),
             ("Combined threat", f'{score.get("final_score", 0)}%'),
             ("Verdict", score.get("verdict", "UNKNOWN")),
+            ("Cloud status", cloud_state.upper()),
             ("Cloud intelligence", cloud_value),
             ("Reporter", reporter),
         ]
@@ -181,6 +186,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(
             f'Analysis complete - {score.get("final_score", 0)}% '
             f'[{score.get("verdict", "UNKNOWN")}]'
+            f'  (cloud: {cloud_state})'
         )
 
     @staticmethod
@@ -191,6 +197,8 @@ class MainWindow(QMainWindow):
             return QColor("#d68910")
         if verdict == "CLEAN":
             return QColor("#1e8449")
+        if verdict == "UNKNOWN":
+            return QColor("#7f8c8d")
         return QColor("#2c3e50")
 
     def on_error(self, message: str) -> None:
