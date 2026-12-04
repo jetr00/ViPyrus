@@ -28,13 +28,19 @@ at the top of the work log, then commit and push so the other machines see it.
 - [x] **Package the Python app** — completed 2026-12-04. Python modules now live
       in `python/vipyrus/`, the native extension is `vipyrus._native`, and the
       wheel provides `vipyrus` and `vipyrus-gui` console scripts.
-- [ ] **Docs and metadata** — add README, LICENSE, and project description.
+- [ ] **Docs and metadata** — add README and project description. The MIT
+      license is in place.
 - [ ] **Tests and CI checks** — add pytest, ruff, `cargo fmt --check`, and
       clippy; CI currently only builds wheels.
 - [ ] **GUI robustness** — wait for a running `QThread` on window close, delete
       finished workers, and consider `py.allow_threads` for large-file parsing.
 
 ## Work log
+
+### 2026-12-04 — add MIT license
+
+- Added `LICENSE` (MIT, 2026 ViPyrus contributors).
+- Declared the license in `pyproject.toml` and verified the wheel metadata.
 
 ### 2026-12-04 — package the Python app (WSL/Windows)
 
