@@ -4,17 +4,23 @@ build-backend = "maturin"
 
 [project]
 name = "vipyrus"
+description = "Hybrid malware analysis with Rust-native PE inspection and Python heuristics"
+readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
+authors = [{ name = "Vipyrus contributors" }]
+keywords = ["malware", "security", "pe", "static-analysis", "rust"]
 dependencies = [
     "httpx>=0.27",
     "rank_bm25>=0.2.2",
 ]
 classifiers = [
     "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: Implementation :: CPython",
-    "Programming Language :: Python :: Implementation :: PyPy",
+    "Operating System :: Microsoft :: Windows",
+    "Topic :: Security",
 ]
 dynamic = ["version"]
 
@@ -25,6 +31,15 @@ gui = ["PySide6>=6.6"]
 vipyrus = "vipyrus.orchestrator:main"
 vipyrus-gui = "vipyrus.gui:main"
 
+[project.urls]
+Homepage = "https://github.com/jetr00/Vipyrus"
+Repository = "https://github.com/jetr00/Vipyrus"
+Issues = "https://github.com/jetr00/Vipyrus/issues"
+
 [tool.maturin]
 python-source = "python"
 module-name = "vipyrus._native"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"

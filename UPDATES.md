@@ -14,21 +14,22 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Next session
 
-- [ ] **README and project metadata** — add a README covering install,
-      `ABUSE_CH_API_KEY`, CLI/GUI usage, architecture, and the MIT license;
-      add `description`, `readme`, `authors`, and `project.urls` to
-      `pyproject.toml`; remove the PyPy classifier (the abi3 wheel is
-      CPython-only).
-- [ ] **Tests and CI checks** — add pytest for scoring paths, BM25 profiles,
-      and mocked MalwareBazaar responses; Rust tests for entropy and PE parsing;
-      run ruff, `cargo fmt --check`, and clippy; add a separate
-      `.github/workflows/tests.yml` because `CI.yml` is maturin-generated.
-- [ ] **GUI robustness** — wait for a running `QThread` on window close,
-      `deleteLater()` finished workers, and use `py.allow_threads` for
-      large-file parsing.
-- [ ] **First PyPI release** — configure `PYPI_API_TOKEN` or trusted
-      publishing, tag `v0.1.0`, verify `pip install vipyrus`, and claim the
-      `vipyrus` name.
+- [ ] **Python orchestration integration** — pass a `ScanProgress` object from
+      `orchestrator.py` into `inspect_file`, surface progress/cancellation in the
+      GUI, add a Cancel button, wait for the `QThread` on close, and call
+      `deleteLater()` on finished workers.
+- [ ] **Config, cache, and threat-intel hardening** — auto-load `.env` from a
+      safe location, persist the cache under `%LOCALAPPDATA%\ViPyrus`, add SQLite
+      caching plus request retries/rate-limit handling, and keep offline/cache
+      fallback explicit.
+- [ ] **Release automation and docs** — add `ruff` to CI, add a PyInstaller GUI
+      `.exe` workflow, verify a clean-machine install, document
+      Defender/SmartScreen false-positive reporting, tag `v0.1.0`, and configure
+      PyPI trusted publishing or `PYPI_API_TOKEN`.
+- [ ] **Windows release artifacts** — add a PyInstaller GUI `.exe` workflow,
+      verify a clean-machine install, document Defender/SmartScreen false-positive
+      reporting, tag `v0.1.0`, and configure PyPI trusted publishing or
+      `PYPI_API_TOKEN`.
 
 ### Later
 
@@ -40,6 +41,21 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Completed
 
+- [x] **Native Rust core rewrite and Python API restoration** — completed
+      2026-12-10. Streamed SHA-256/entropy, added bounded PE prefix parsing and a
+      capped import walk, released the GIL, restored `inspect_file`,
+      `ScanProgress`, and `ScanCancelled`, and split the crate into six modules.
+      11 Rust tests pass; `cargo fmt --check` and
+      `cargo clippy --all-targets -- -D warnings` pass.
+- [x] **README and project metadata** — completed 2026-12-10. Replaced the stub
+      README with install, usage, architecture, scoring, safety, and testing
+      documentation; added description/readme/authors/keywords/URLs to
+      `pyproject.toml`; removed the PyPy classifier.
+- [x] **Rust/Python tests and Windows CI gate** — completed 2026-12-10. Added
+      11 Rust tests and 12 pytest tests covering native reports, progress,
+      cancellation, BM25 profiles, scoring verdicts, and mocked MalwareBazaar
+      responses. Added `.github/workflows/tests.yml` to run `cargo fmt --check`,
+      clippy, Rust tests, wheel build, and pytest on Windows.
 - [x] **MalwareBazaar authentication** — completed 2026-12-04. `threat_intel.py`
       reads `ABUSE_CH_API_KEY`, sends the `Auth-Key` header, and reports
       auth/API failures separately from "not found". Validated live with a
@@ -61,6 +77,53 @@ at the top of the work log, then commit and push so the other machines see it.
       in the wheel metadata.
 
 ## Work log
+
+### 2026-12-10 — native core rewrite and release prep (WSL/Windows)
+
+- Replaced the old whole-file Rust inspector with a streaming implementation:
+  SHA-256 and Shannon entropy are computed in 1 MiB chunks through `BufReader`;
+  multi-GB files are never read into memory.
+- Split `src/lib.rs` into `error.rs`, `hash.rs`, `pe.rs`, `progress.rs`,
+  `scan.rs`, and a small PyO3 boundary in `lib.rs`.
+- Added bounded PE parsing: a 64 MiB prefix, header/section validation, import
+  directory mapping through goblin, 256-descriptor and 4096-thunk caps per DLL,
+  512-byte import-name cap, warning cap, and panic containment with
+  `catch_unwind`.
+- Fixed import-name extraction: goblin's `try_name` starts at the hint field, so
+  the parser now skips the 2-byte hint and reads a bounded NUL-terminated string.
+  This eliminated bogus invalid-UTF-8 warnings on real binaries.
+- Restored the Python API: `inspect_file(file_path, progress=None)`,
+  `ScanProgress`, and `ScanCancelled`. Scans run under `Python::detach`, so the
+  GIL is released.
+- Added Rust tests for entropy, known SHA-256, progress, cancellation, bounded
+  reads, non-PE input, and parsing the test executable as a real PE.
+- Verified on Windows: 11 Rust tests pass; `cargo fmt --check` and
+  `cargo clippy --all-targets -- -D warnings` pass.
+- Built `vipyrus-0.1.0-cp310-abi3-win_amd64.whl`, force-installed it into
+  `.venv-win`, and verified `import vipyrus`, non-PE handling, progress reaching
+  100%, `python.exe` PE parsing, and `certutil.exe` matching the ransomware
+  profile APIs (`CryptAcquireContextW`, `CryptEncrypt`, `FindFirstFileW`,
+  `FindNextFileW`, `DeleteFileW`, plus `VirtualAlloc`).
+- Secret audit before push: `.env` is untracked and has never existed in git
+  history; the local key value was searched across all commits and the working
+  tree and was not found outside `.env`; only `.env.example` is tracked. No key
+  or token value was printed.
+- Removed the unused `memmap2` dependency, removed the stale
+  `src/old_lib.rs` backup, and deleted stale native `.so`/`.pyd` artifacts before
+  rebuilding.
+- Expanded `README.md` with install, usage, architecture, scoring, safety, and
+  testing details; added Python package description, readme, authors, keywords,
+  and project URLs; removed the PyPy classifier.
+- Added 12 pytest tests for native reports/progress, BM25 profiles, scoring
+  verdicts, and mocked MalwareBazaar responses; added a Windows `tests.yml`
+  workflow that runs formatting, clippy, Rust tests, a wheel build, and pytest.
+- Remaining before a tagged release: Python progress/cancel wiring, GUI thread
+  lifecycle, `.env` loading and `%LOCALAPPDATA%` cache, retries/offline behavior,
+  PyInstaller `.exe`, ruff, Defender/SmartScreen guidance, and the PyPI publish
+  step.
+- Known scoring behavior remains: BM25 normalization tops out near `0.51`, so
+  static-only scores max around `44/100`; `MALICIOUS` effectively requires a
+  cloud hit or exceptionally strong static evidence.
 
 ### 2026-12-04 — session wrap-up (WSL)
 
