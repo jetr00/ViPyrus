@@ -47,5 +47,6 @@ jobs:
         shell: pwsh
         run: |
           $wheel = Get-ChildItem dist/*.whl | Select-Object -First 1
-          python -m pip install --force-reinstall --no-deps $wheel.FullName
+          python -m pip install --force-reinstall $wheel.FullName
+          python -m pip check
           python -m pytest -q

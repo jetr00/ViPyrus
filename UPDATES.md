@@ -78,6 +78,16 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ## Work log
 
+### 2026-12-11 — fix Windows CI dependency install (WSL/Windows)
+
+- The first Windows 3.12/3.13 CI run failed during pytest collection because the
+  workflow installed the wheel with `--no-deps`; `httpx` and `rank_bm25` were
+  missing even though the wheel metadata declared them.
+- Updated `.github/workflows/tests.yml` to install the wheel with its declared
+  dependencies and run `python -m pip check` before pytest.
+- No application code changed; the local Windows and Linux test suites already
+  passed because those environments had the runtime dependencies installed.
+
 ### 2026-12-10 — native core rewrite and release prep (WSL/Windows)
 
 - Replaced the old whole-file Rust inspector with a streaming implementation:
