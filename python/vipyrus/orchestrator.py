@@ -1,11 +1,16 @@
 import asyncio
 import sys
 
-from ._native import inspect_file
-from .threat_intel import check_malware_bazaar
+from ._native import ScanCancelled, ScanProgress, inspect_file
 from .bm25_engine import ThreatBM25Matcher
+from .threat_intel import check_malware_bazaar
 
 bm25_matcher = ThreatBM25Matcher()
+
+
+def _check_cancelled(progress: ScanProgress | None) -> None:
+    if progress is not None and progress.cancelled:
+        raise ScanCancelled("scan cancelled")
 
 
 def fn_cloud_state(cloud_data: dict) -> str:
@@ -61,12 +66,22 @@ def calculate_threat_score(static_data: dict, cloud_data: dict) -> dict:
     }
 
 
-async def analyze_target(file_path: str) -> dict:
-    print(f"[1/3] Running Rust Native Inspection on: {file_path}...")
-    static_report = inspect_file(file_path)
+async def analyze_target(
+    file_path: str,
+    progress: ScanProgress | None = None,
+) -> dict:
+    _check_cancelled(progress)
 
-    print(f"[2/3] Querying Threat Intelligence APIs for SHA256: {static_report['sha256'][:16]}...")
-    cloud_report = await check_malware_bazaar(static_report['sha256'])
+    print(f"[1/3] Running Rust Native Inspection on: {file_path}...")
+    static_report = inspect_file(file_path, progress)
+    _check_cancelled(progress)
+
+    print(
+        "[2/3] Querying Threat Intelligence APIs for SHA256: "
+        f"{static_report['sha256'][:16]}..."
+    )
+    cloud_report = await check_malware_bazaar(static_report["sha256"])
+    _check_cancelled(progress)
 
     print("[3/3] Calculating Hybrid Heuristic & BM25 Scores...")
     scoring = calculate_threat_score(static_report, cloud_report)
@@ -78,11 +93,19 @@ async def analyze_target(file_path: str) -> dict:
     }
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     target = sys.executable if not args else args[0]
 
-    report = asyncio.run(analyze_target(target))
+    try:
+        report = asyncio.run(analyze_target(target))
+    except ScanCancelled:
+        print("Analysis cancelled.", file=sys.stderr)
+        raise SystemExit(130)
+    except OSError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        raise SystemExit(2)
+
     s = report["scoring"]
 
     cloud = report["cloud_intelligence"]
@@ -102,6 +125,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Cloud Intelligence:   {cloud_summary}")
     print(f"COMBINED THREAT:      {s['final_score']}% [{s['verdict']}]")
 
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -19,6 +19,8 @@ small BM25 behavior-profile matcher.
 - **GIL released during scanning** — Python UIs stay responsive while Rust scans.
 - **Progress and cancellation** — optional `ScanProgress` object with `percent`,
   `done`, `total`, `cancelled`, and `cancel()`.
+- **Responsive GUI** — determinate progress, a Cancel button, and clean `QThread`
+  shutdown when the window closes.
 - **Cloud intelligence** — optional MalwareBazaar lookup by SHA-256.
 - **Hybrid scoring** — deterministic static score plus BM25 profile similarity.
 - **CLI and Qt GUI** — `vipyrus` and `vipyrus-gui` entry points.
@@ -31,7 +33,7 @@ small BM25 behavior-profile matcher.
 | Orchestrator | `python/vipyrus/orchestrator.py` | Cloud lookup, scoring, verdict, CLI |
 | Threat intel | `python/vipyrus/threat_intel.py` | MalwareBazaar API client |
 | BM25 profiles | `python/vipyrus/bm25_engine.py` | Behavior-profile similarity |
-| GUI | `python/vipyrus/gui.py` | File selection, analysis worker, results |
+| GUI | `python/vipyrus/gui.py` | File selection, analysis worker, progress/cancel, results |
 
 The Rust extension is exposed as `vipyrus._native` and re-exported from
 `vipyrus`. The only native entry point is:
@@ -109,7 +111,9 @@ vipyrus-gui
 ```
 
 The CLI prints the SHA-256, entropy, deterministic score, BM25 score, cloud
-status, and final verdict.
+status, and final verdict. The GUI shows determinate scan progress; **Cancel**
+stops the native scan and skips the remaining phases when possible, and closing
+the window cancels and waits briefly for the worker thread before exiting.
 
 ## Scoring
 

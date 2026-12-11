@@ -1,7 +1,7 @@
 import asyncio
 import os
 import sys
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import QThread, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QApplication,
@@ -19,20 +19,26 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from ._native import ScanCancelled, ScanProgress
 from .orchestrator import analyze_target
 
 
 class AnalysisWorker(QThread):
     result_ready = Signal(dict)
     error = Signal(str)
+    cancelled = Signal()
 
-    def __init__(self, file_path: str, parent=None):
+    def __init__(self, file_path: str, progress: ScanProgress, parent=None):
         super().__init__(parent)
         self.file_path = file_path
+        self.progress = progress
 
     def run(self) -> None:
         try:
-            report = asyncio.run(analyze_target(self.file_path))
+            report = asyncio.run(analyze_target(self.file_path, self.progress))
+        except ScanCancelled:
+            self.cancelled.emit()
+            return
         except Exception as exc:
             self.error.emit(f"{type(exc).__name__}: {exc}")
             return
@@ -46,6 +52,10 @@ class MainWindow(QMainWindow):
         self.resize(780, 580)
         self.setAcceptDrops(True)
         self._worker: AnalysisWorker | None = None
+        self._progress: ScanProgress | None = None
+        self._progress_timer = QTimer(self)
+        self._progress_timer.setInterval(100)
+        self._progress_timer.timeout.connect(self._update_progress)
 
         central = QWidget(self)
         layout = QVBoxLayout(central)
@@ -74,12 +84,16 @@ class MainWindow(QMainWindow):
         self.analyze_button = QPushButton("Analyze")
         self.analyze_button.clicked.connect(self.start_analysis)
         self.analyze_button.setEnabled(False)
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.clicked.connect(self.cancel_analysis)
+        self.cancel_button.setEnabled(False)
         action_row.addStretch(1)
         action_row.addWidget(self.analyze_button)
+        action_row.addWidget(self.cancel_button)
         layout.addLayout(action_row)
 
         self.progress = QProgressBar()
-        self.progress.setRange(0, 0)
+        self.progress.setRange(0, 100)
         self.progress.setVisible(False)
         layout.addWidget(self.progress)
 
@@ -129,17 +143,24 @@ class MainWindow(QMainWindow):
 
         self.analyze_button.setEnabled(False)
         self.browse_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
         self.progress.setVisible(True)
         self.table.setRowCount(0)
         self.statusBar().showMessage(f"Analyzing {path}...")
 
-        self._worker = AnalysisWorker(path, self)
+        self._progress = ScanProgress()
+        self._worker = AnalysisWorker(path, self._progress, self)
         self._worker.result_ready.connect(self.on_result)
         self._worker.error.connect(self.on_error)
+        self._worker.cancelled.connect(self.on_cancelled)
         self._worker.finished.connect(self.on_finished)
+        self._progress_timer.start()
         self._worker.start()
 
     def on_result(self, report: dict) -> None:
+        self._progress_timer.stop()
         static = report.get("static_analysis", {})
         cloud = report.get("cloud_intelligence", {})
         score = report.get("scoring", {})
@@ -189,6 +210,8 @@ class MainWindow(QMainWindow):
             f'  (cloud: {cloud_state})'
         )
 
+        self.progress.setValue(100)
+
     @staticmethod
     def _verdict_color(verdict: str) -> QColor:
         if verdict == "MALICIOUS":
@@ -202,14 +225,62 @@ class MainWindow(QMainWindow):
         return QColor("#2c3e50")
 
     def on_error(self, message: str) -> None:
+        self._progress_timer.stop()
         self.statusBar().showMessage("Analysis failed")
         QMessageBox.critical(self, "Analysis failed", message)
 
     def on_finished(self) -> None:
+        self._progress_timer.stop()
+
+        worker = self._worker
+        self._worker = None
+        self._progress = None
+
+        if worker is not None:
+            worker.deleteLater()
+
         self.progress.setVisible(False)
+        self.cancel_button.setEnabled(False)
         self.browse_button.setEnabled(True)
         self.analyze_button.setEnabled(os.path.isfile(self.path_edit.text().strip()))
-        self._worker = None
+
+    def _update_progress(self) -> None:
+        if self._progress is None or self._worker is None:
+            return
+
+        percent = min(max(int(self._progress.percent), 0), 100)
+        if percent > self.progress.value():
+            self.progress.setValue(percent)
+        self.statusBar().showMessage(f"Analyzing... {percent}%")
+
+    def cancel_analysis(self) -> None:
+        if self._progress is None:
+            return
+
+        self._progress.cancel()
+        self.cancel_button.setEnabled(False)
+        self.statusBar().showMessage("Cancelling...")
+
+    def on_cancelled(self) -> None:
+        self._progress_timer.stop()
+        self.statusBar().showMessage("Analysis cancelled")
+        self.table.setRowCount(0)
+
+    def closeEvent(self, event) -> None:
+        if self._worker is not None and self._worker.isRunning():
+            if self._progress is not None:
+                self._progress.cancel()
+            if not self._worker.wait(15000):
+                QMessageBox.warning(
+                    self,
+                    "Scan still stopping",
+                    "The scan is still shutting down. Please try closing again.",
+                )
+                event.ignore()
+                return
+
+        self._progress_timer.stop()
+        event.accept()
 
 
 def main() -> int:

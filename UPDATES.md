@@ -14,22 +14,15 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Next session
 
-- [ ] **Python orchestration integration** — pass a `ScanProgress` object from
-      `orchestrator.py` into `inspect_file`, surface progress/cancellation in the
-      GUI, add a Cancel button, wait for the `QThread` on close, and call
-      `deleteLater()` on finished workers.
 - [ ] **Config, cache, and threat-intel hardening** — auto-load `.env` from a
       safe location, persist the cache under `%LOCALAPPDATA%\ViPyrus`, add SQLite
       caching plus request retries/rate-limit handling, and keep offline/cache
       fallback explicit.
 - [ ] **Release automation and docs** — add `ruff` to CI, add a PyInstaller GUI
-      `.exe` workflow, verify a clean-machine install, document
-      Defender/SmartScreen false-positive reporting, tag `v0.1.0`, and configure
-      PyPI trusted publishing or `PYPI_API_TOKEN`.
-- [ ] **Windows release artifacts** — add a PyInstaller GUI `.exe` workflow,
-      verify a clean-machine install, document Defender/SmartScreen false-positive
-      reporting, tag `v0.1.0`, and configure PyPI trusted publishing or
-      `PYPI_API_TOKEN`.
+      `.exe` workflow, verify a clean-machine install, and document
+      Defender/SmartScreen false-positive reporting.
+- [ ] **Publish `v0.1.0`** — after CI is green, tag `v0.1.0` and configure PyPI
+      trusted publishing or `PYPI_API_TOKEN`.
 
 ### Later
 
@@ -41,6 +34,15 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Completed
 
+- [x] **Python progress and cancellation integration** — completed 2026-12-11.
+      `analyze_target(file_path, progress=None)` forwards `ScanProgress` into
+      `inspect_file`, checks cancellation before native scanning, between static
+      and cloud phases, and after the cloud lookup; the CLI maps `ScanCancelled`
+      to exit 130 and `OSError` to exit 2. The GUI owns one progress object per
+      worker, shows determinate progress via a 100 ms `QTimer`, handles
+      cancellation separately from errors, stops the timer and schedules
+      `deleteLater()` on finished workers, and cancels/waits up to 15 seconds on
+      close. Added three orchestrator tests.
 - [x] **Native Rust core rewrite and Python API restoration** — completed
       2026-12-10. Streamed SHA-256/entropy, added bounded PE prefix parsing and a
       capped import walk, released the GIL, restored `inspect_file`,
@@ -77,6 +79,29 @@ at the top of the work log, then commit and push so the other machines see it.
       in the wheel metadata.
 
 ## Work log
+
+### 2026-12-11 — Python progress, cancel, and GUI lifecycle (WSL)
+
+- Wired `ScanProgress` through `analyze_target`: cancellation is checked before
+  native scanning, after the static report, and after the cloud lookup. The CLI
+  now exits with 130 on cancellation and 2 on file I/O errors.
+- Added a determinate GUI progress bar, a Cancel button, and a 100 ms timer that
+  polls `progress.percent`. `ScanCancelled` shows "Analysis cancelled" instead
+  of an error dialog; closing the window cancels the scan and waits up to 15
+  seconds for the worker.
+- Fixed the GUI timer setup during verification: `_progress_timer` was started
+  and stopped but never constructed, which would have raised `AttributeError` on
+  the first analysis.
+- Added `tests/test_orchestrator.py` covering progress forwarding, pre-cancelled
+  scans, and cancellation between the static and cloud phases.
+- Verified in WSL: `cargo fmt --check`, clippy, and 10 Linux Rust tests pass
+  (11 on Windows); pytest reports 14 passed and 1 Windows-only skip; the CLI
+  completes a scan; and an offscreen Qt smoke test completed a scan and
+  cancelled a 2 GB sparse-file scan without leaving a running worker.
+- Verified on Windows: rebuilt and reinstalled the wheel, `pip check` passes,
+  all 15 pytest tests pass, and the CLI scan completes. CI will rerun the suite
+  on push.
+- README now documents the GUI progress and cancellation behavior.
 
 ### 2026-12-11 — fix Windows CI dependency install (WSL/Windows)
 
