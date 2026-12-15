@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from ._native import ScanCancelled, ScanProgress
+from .config import load_env
 from .orchestrator import analyze_target
 
 
@@ -28,14 +29,23 @@ class AnalysisWorker(QThread):
     error = Signal(str)
     cancelled = Signal()
 
-    def __init__(self, file_path: str, progress: ScanProgress, parent=None):
+    def __init__(
+        self,
+        file_path: str,
+        progress: ScanProgress,
+        rules_path: str | None = None,
+        parent=None,
+    ):
         super().__init__(parent)
         self.file_path = file_path
         self.progress = progress
+        self.rules_path = rules_path
 
     def run(self) -> None:
         try:
-            report = asyncio.run(analyze_target(self.file_path, self.progress))
+            report = asyncio.run(
+                analyze_target(self.file_path, self.progress, self.rules_path)
+            )
         except ScanCancelled:
             self.cancelled.emit()
             return
@@ -65,7 +75,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(title)
 
         subtitle = QLabel(
-            "Rust-native static inspection combined with cloud intelligence and BM25 heuristics."
+            "Rust-native PE analysis, API capabilities, YARA-X rules, and "
+            "MalwareBazaar reputation."
         )
         subtitle.setStyleSheet("color: #666;")
         layout.addWidget(subtitle)
@@ -79,6 +90,22 @@ class MainWindow(QMainWindow):
         file_row.addWidget(self.path_edit, 1)
         file_row.addWidget(self.browse_button)
         layout.addLayout(file_row)
+
+        rules_row = QHBoxLayout()
+        self.rules_edit = QLineEdit()
+        self.rules_edit.setPlaceholderText(
+            "Optional YARA rule file (bundled rules always run)"
+        )
+        self.rules_edit.setReadOnly(True)
+        self.rules_button = QPushButton("YARA Rules...")
+        self.rules_button.clicked.connect(self.browse_rules)
+        self.rules_clear_button = QPushButton("Clear")
+        self.rules_clear_button.clicked.connect(self.clear_rules)
+        self.rules_edit.setText(os.environ.get("VIPYRUS_RULES_PATH", "").strip())
+        rules_row.addWidget(self.rules_edit, 1)
+        rules_row.addWidget(self.rules_button)
+        rules_row.addWidget(self.rules_clear_button)
+        layout.addLayout(rules_row)
 
         action_row = QHBoxLayout()
         self.analyze_button = QPushButton("Analyze")
@@ -102,6 +129,7 @@ class MainWindow(QMainWindow):
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setWordWrap(True)
         self.table.horizontalHeader().setSectionResizeMode(
             0, QHeaderView.ResizeMode.ResizeToContents
         )
@@ -123,6 +151,18 @@ class MainWindow(QMainWindow):
         self.analyze_button.setEnabled(os.path.isfile(path))
         self.statusBar().showMessage(f"Selected: {path}")
 
+    def browse_rules(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select optional YARA rule file",
+            filter="YARA rules (*.yar *.yara);;All files (*)",
+        )
+        if path:
+            self.rules_edit.setText(path)
+
+    def clear_rules(self) -> None:
+        self.rules_edit.clear()
+
     def dragEnterEvent(self, event) -> None:
         if event.mimeData().hasUrls():
             event.acceptProposedAction()
@@ -141,8 +181,19 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "No file", "Please choose a valid file first.")
             return
 
+        rules_path = self.rules_edit.text().strip() or None
+        if rules_path is not None and not os.path.exists(rules_path):
+            QMessageBox.warning(
+                self,
+                "Invalid YARA rules",
+                "The selected YARA rule path does not exist.",
+            )
+            return
+
         self.analyze_button.setEnabled(False)
         self.browse_button.setEnabled(False)
+        self.rules_button.setEnabled(False)
+        self.rules_clear_button.setEnabled(False)
         self.cancel_button.setEnabled(True)
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
@@ -151,7 +202,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Analyzing {path}...")
 
         self._progress = ScanProgress()
-        self._worker = AnalysisWorker(path, self._progress, self)
+        self._worker = AnalysisWorker(path, self._progress, rules_path, self)
         self._worker.result_ready.connect(self.on_result)
         self._worker.error.connect(self.on_error)
         self._worker.cancelled.connect(self.on_cancelled)
@@ -166,31 +217,90 @@ class MainWindow(QMainWindow):
         score = report.get("scoring", {})
         cloud_state = score.get("cloud_state") or "unknown"
 
-        imports = static.get("suspicious_imports", [])
-        if cloud.get("found"):
-            cloud_value = f'{cloud.get("signature", "Known malware")} (hit)'
-            reporter = cloud.get("reporter", "N/A")
+        if cloud_state == "hit":
+            reputation = (
+                f'{cloud.get("signature", "Known malware")} '
+                f'(reporter: {cloud.get("reporter", "N/A")})'
+            )
+        elif cloud_state == "offline":
+            reputation = cloud.get("status", "Offline mode: lookup skipped")
         elif cloud_state == "error":
-            cloud_value = f'Unavailable - {cloud.get("error", "unknown error")}'
-            reporter = "N/A"
+            reputation = f'Unavailable - {cloud.get("error", "unknown error")}'
         else:
-            cloud_value = cloud.get("status") or cloud.get("error") or "No match"
-            reporter = "N/A"
+            reputation = cloud.get("status", "No MalwareBazaar match")
+
+        section_lines = []
+        for section in static.get("sections", []):
+            entropy = section.get("entropy")
+            if entropy is None:
+                entropy_text = "entropy unavailable"
+            else:
+                entropy_text = f"entropy {float(entropy):.2f}"
+            anomalies = ", ".join(
+                item.get("code", "anomaly")
+                for item in section.get("anomalies", [])
+            )
+            suffix = f" [{anomalies}]" if anomalies else ""
+            section_lines.append(f'{section.get("name", "?")}: {entropy_text}{suffix}')
+
+        capability_lines = []
+        for capability in static.get("capabilities", []):
+            mitre = ", ".join(capability.get("mitre", []))
+            suffix = f" [{mitre}]" if mitre else ""
+            apis = ", ".join(capability.get("apis", []))
+            capability_lines.append(
+                f'{capability.get("category", "?")}{suffix}: {apis}'
+            )
+
+        yara_lines = []
+        for match in static.get("yara_matches", []):
+            yara_lines.append(
+                f'{match.get("rule", "?")} ({match.get("severity", "unknown")}): '
+                f'{match.get("description", "")}'
+            )
+
+        anomaly_lines = [
+            anomaly.get("description", anomaly.get("code", "PE anomaly"))
+            for anomaly in static.get("anomalies", [])
+        ]
+        evidence_lines = [
+            f'+{item.get("points", 0)} {item.get("title", "Evidence")}: '
+            f'{item.get("detail", "")}'
+            for item in score.get("evidence", [])
+        ]
 
         rows = [
+            ("Verdict", score.get("verdict", "UNKNOWN")),
+            ("Combined threat", f'{score.get("final_score", 0)}%'),
+            ("Reason", score.get("verdict_reason", "")),
+            ("Threat Intel Reputation", reputation),
+            ("Whole-file entropy", f'{static.get("entropy", 0.0):.2f} / 8.0'),
+            ("Packed/anomalous PE", "Yes" if static.get("packed") else "No"),
+            ("PE anomalies", "\n".join(anomaly_lines) if anomaly_lines else "None"),
+            (
+                "Section entropy",
+                "\n".join(section_lines) if section_lines else "No PE sections",
+            ),
+            (
+                "API capabilities",
+                "\n".join(capability_lines) if capability_lines else "None",
+            ),
+            (
+                "YARA-X matches",
+                "\n".join(yara_lines) if yara_lines else "None",
+            ),
+            (
+                "Evidence breakdown",
+                "\n".join(evidence_lines) if evidence_lines else "None",
+            ),
             ("SHA-256", static.get("sha256", "")),
-            ("Entropy", f'{static.get("entropy", 0.0):.2f} / 8.0'),
             ("File size", f'{static.get("file_size", 0):,} bytes'),
             ("PE file", "Yes" if static.get("is_pe") else "No"),
             ("64-bit", "Yes" if static.get("is_64bit") else "No"),
-            ("Suspicious imports", ", ".join(imports) if imports else "None"),
-            ("Deterministic score", f'{score.get("deterministic_score", 0)}/100'),
-            ("BM25 score", f'{score.get("bm25_score", 0)}/100'),
-            ("Combined threat", f'{score.get("final_score", 0)}%'),
-            ("Verdict", score.get("verdict", "UNKNOWN")),
-            ("Cloud status", cloud_state.upper()),
-            ("Cloud intelligence", cloud_value),
-            ("Reporter", reporter),
+            (
+                "Warnings",
+                "\n".join(static.get("warnings", [])) or "None",
+            ),
         ]
 
         self.table.setRowCount(len(rows))
@@ -204,6 +314,7 @@ class MainWindow(QMainWindow):
                 item.setFont(font)
             self.table.setItem(row, 1, item)
 
+        self.table.resizeRowsToContents()
         self.statusBar().showMessage(
             f'Analysis complete - {score.get("final_score", 0)}% '
             f'[{score.get("verdict", "UNKNOWN")}]'
@@ -242,6 +353,8 @@ class MainWindow(QMainWindow):
         self.progress.setVisible(False)
         self.cancel_button.setEnabled(False)
         self.browse_button.setEnabled(True)
+        self.rules_button.setEnabled(True)
+        self.rules_clear_button.setEnabled(True)
         self.analyze_button.setEnabled(os.path.isfile(self.path_edit.text().strip()))
 
     def _update_progress(self) -> None:
@@ -251,7 +364,8 @@ class MainWindow(QMainWindow):
         percent = min(max(int(self._progress.percent), 0), 100)
         if percent > self.progress.value():
             self.progress.setValue(percent)
-        self.statusBar().showMessage(f"Analyzing... {percent}%")
+        phase = self._progress.phase
+        self.statusBar().showMessage(f"Analyzing... {percent}% ({phase})")
 
     def cancel_analysis(self) -> None:
         if self._progress is None:
@@ -284,6 +398,7 @@ class MainWindow(QMainWindow):
 
 
 def main() -> int:
+    load_env()
     app = QApplication(sys.argv)
     window = MainWindow()
     window.show()

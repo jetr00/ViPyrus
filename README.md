@@ -1,65 +1,90 @@
 # ViPyrus
 
-Hybrid malware analysis with Rust-native static inspection and Python heuristics.
+Deterministic, explainable malware triage with a Rust-native static core and a
+Python front end.
 
 ViPyrus is a Windows-focused, read-only file analyzer. It streams a SHA-256 hash
-and Shannon entropy calculation in Rust, parses PE headers and imports with hard
-bounds, then combines that evidence with MalwareBazaar threat intelligence and a
-small BM25 behavior-profile matcher.
+and Shannon entropy calculation in Rust, parses PE headers, sections, and imports
+with hard bounds, maps imported APIs to attacker capabilities with MITRE ATT&CK
+tags, and runs bundled YARA-X rules. The Python orchestrator combines that
+evidence with MalwareBazaar reputation into a verdict where every point is shown.
 
 > ViPyrus is a research and education tool, not an antivirus replacement. It
 > never executes the target, but a clean verdict is not proof that a file is safe.
 
 ## Features
 
-- **Streaming native scan** — SHA-256 and entropy are computed in 1 MiB chunks;
-  multi-gigabyte files are never loaded into memory at once.
-- **Bounded PE parsing** — only the first 64 MiB of a PE are inspected; import
-  descriptors, thunks, and name lengths are capped to resist malformed inputs.
+- **Streaming native scan** — SHA-256 and whole-file entropy are computed in
+  1 MiB chunks; multi-gigabyte files are never loaded into memory at once.
+- **Bounded PE parsing** — only the first 64 MiB of a PE are inspected. Section
+  count, import descriptors, thunks, and name lengths are capped to resist
+  malformed inputs.
+- **Section entropy and anomaly flags** — per-section Shannon entropy with flags
+  for entropy above `7.2`, writable+executable sections, zero raw size, and
+  known packer section names.
+- **API capability mapping** — imported functions are normalized (`CreateFileA` /
+  `CreateFileW`) and grouped into capabilities such as process injection,
+  credential access, persistence, and ransomware behavior, each with a severity
+  weight, description, and MITRE technique tags.
+- **YARA-X scanning** — conservative starter rules are compiled into the binary.
+  You can add your own `.yar`/`.yara` file or directory at runtime.
 - **GIL released during scanning** — Python UIs stay responsive while Rust scans.
-- **Progress and cancellation** — optional `ScanProgress` object with `percent`,
-  `done`, `total`, `cancelled`, and `cancel()`.
-- **Responsive GUI** — determinate progress, a Cancel button, and clean `QThread`
-  shutdown when the window closes.
-- **Cloud intelligence** — optional MalwareBazaar lookup by SHA-256.
-- **Hybrid scoring** — deterministic static score plus BM25 profile similarity.
+- **Progress, phase, and cancellation** — optional `ScanProgress` object with
+  `percent`, `done`, `total`, `phase`, `cancelled`, and `cancel()`.
+- **Explainable verdict** — every point comes from a named evidence item
+  (MalwareBazaar, YARA-X, API capabilities, or PE anomalies); each source is
+  capped so one noisy signal cannot dominate.
+- **Resilient threat intelligence** — `Auth-Key` from `.env` or the environment,
+  timeouts, bounded retries for rate limits, an offline switch, and no crash when
+  the key is missing.
 - **CLI and Qt GUI** — `vipyrus` and `vipyrus-gui` entry points.
 
 ## Architecture
 
 | Layer | Location | Responsibility |
 |---|---|---|
-| Native core | `src/` | Streaming hash/entropy, bounded PE parsing, PyO3 boundary |
-| Orchestrator | `python/vipyrus/orchestrator.py` | Cloud lookup, scoring, verdict, CLI |
-| Threat intel | `python/vipyrus/threat_intel.py` | MalwareBazaar API client |
-| BM25 profiles | `python/vipyrus/bm25_engine.py` | Behavior-profile similarity |
-| GUI | `python/vipyrus/gui.py` | File selection, analysis worker, progress/cancel, results |
+| Native core | `src/hash.rs`, `src/pe.rs`, `src/scan.rs` | Streaming hash/entropy, bounded PE and section analysis |
+| Native analysis | `src/capabilities.rs`, `src/yara.rs` | API capability table, YARA-X compilation and scanning |
+| PyO3 boundary | `src/lib.rs`, `src/progress.rs` | `inspect_file`, dictionaries, progress/cancel handle |
+| Orchestrator | `python/vipyrus/orchestrator.py` | Threat-intel lookup, evidence scoring, verdict, CLI |
+| Threat intel | `python/vipyrus/threat_intel.py` | MalwareBazaar client with retries and offline mode |
+| Configuration | `python/vipyrus/config.py` | `.env` discovery and per-user data directory |
+| Rules | `rules/vipyrus_starter.yar` | Bundled YARA-X starter rules |
+| GUI | `python/vipyrus/gui.py` | File/rules selection, worker thread, progress/cancel, results |
+| Packaging | `packaging/`, `.github/workflows/` | Windows executables, wheels, tests |
 
 The Rust extension is exposed as `vipyrus._native` and re-exported from
-`vipyrus`. The only native entry point is:
+`vipyrus`. The native entry point is:
 
 ```python
-from vipyrus import inspect_file, ScanProgress
+from vipyrus import ScanProgress, inspect_file
 
 progress = ScanProgress()
-report = inspect_file(r"C:\path\to\sample.exe", progress)
+report = inspect_file(
+    r"C:\path\to\sample.exe",
+    progress,
+    rules_path=r"C:\rules\my_rules.yar",  # optional
+)
 ```
 
 `report` always contains:
 
 ```text
-sha256, entropy, file_size, is_pe, is_64bit,
-suspicious_imports, warnings, pe_error
+sha256, entropy, file_size, is_pe, is_64bit, machine, subsystem, timestamp,
+entry_point, image_base, suspicious_imports, capabilities, import_count,
+sections, anomalies, packed, yara_matches, yara_rules, yara_error,
+warnings, pe_error
 ```
 
-`inspect_file(path)` without a progress object is also supported.
+`rules_path` and `progress` are optional. `inspect_file(path)` is a valid call.
 
 ## Requirements
 
-- Windows 10/11 for end-to-end PE analysis and the GUI
 - Python 3.10 or newer
-- Rust 1.85 or newer (building from source)
+- Rust 1.95 or newer when building from source
+- Windows 10/11 for end-to-end PE analysis and the GUI
 - A free [abuse.ch](https://auth.abuse.ch/) key for MalwareBazaar lookups
+  (optional; static analysis works without it)
 
 ## Install from source
 
@@ -74,19 +99,38 @@ python -m pip install -r requirements.txt
 maturin develop --release
 ```
 
+Install the GUI dependencies as well:
+
+```powershell
+python -m pip install ".[gui]"
+vipyrus-gui
+```
+
 Verify the native module:
 
 ```powershell
 python -c "import vipyrus; print(vipyrus._native.__file__)"
 ```
 
-## Configure MalwareBazaar
+## Configure threat intelligence
 
-`ABUSE_CH_API_KEY` is read from the process environment. The repository contains
-`.env.example` only; `.env` is gitignored and is **not** auto-loaded by the
-current code.
+Copy `.env.example` to `.env` and set your key:
 
-PowerShell:
+```dotenv
+ABUSE_CH_API_KEY=your_key_here
+```
+
+ViPyrus loads `.env` from these places, without overriding variables that are
+already set in the process:
+
+1. `VIPYRUS_ENV_FILE`, if set
+2. the ViPyrus data directory (`.env` inside it)
+3. the current working directory (`.env`)
+
+The data directory is `%LOCALAPPDATA%\ViPyrus` on Windows, `XDG_DATA_HOME/vipyrus`
+on Linux, or `VIPYRUS_DATA_DIR` when set.
+
+Environment variables are equally valid:
 
 ```powershell
 $env:ABUSE_CH_API_KEY = "your_key_here"
@@ -100,57 +144,104 @@ set ABUSE_CH_API_KEY=your_key_here
 vipyrus C:\Windows\System32\notepad.exe
 ```
 
-Without a key, the static scan still runs and the cloud result is reported as a
-configuration error rather than a false `CLEAN`.
+If you are offline or do not want a network lookup, set:
+
+```powershell
+$env:VIPYRUS_OFFLINE = "1"
+```
+
+Missing keys, timeouts, rate limits, and offline mode are reported as evidence.
+Weak static evidence then yields `UNKNOWN`, never a false `CLEAN`.
+
+Never commit `.env`. It is gitignored, and only `.env.example` belongs in the
+repository.
 
 ## Usage
 
 ```powershell
 vipyrus C:\path\to\sample.exe
+vipyrus C:\path\to\sample.exe --rules C:\rules
 vipyrus-gui
 ```
 
-The CLI prints the SHA-256, entropy, deterministic score, BM25 score, cloud
-status, and final verdict. The GUI shows determinate scan progress; **Cancel**
-stops the native scan and skips the remaining phases when possible, and closing
-the window cancels and waits briefly for the worker thread before exiting.
+The GUI exposes optional YARA rules, a progress phase label, and a Cancel button.
+Closing the window cancels the worker and waits for it briefly before exiting.
+
+The CLI prints the SHA-256, entropy, section entropy, API capabilities, YARA-X
+matches, evidence breakdown, and final verdict.
+
+### Report fields
+
+| Field | Meaning |
+|---|---|
+| `sha256`, `entropy`, `file_size` | Streamed whole-file hash, entropy, and size |
+| `is_pe`, `is_64bit`, `machine`, `subsystem` | PE header identity |
+| `timestamp`, `entry_point`, `image_base` | PE metadata |
+| `sections` | Per-section name, sizes, characteristics, entropy, anomalies |
+| `anomalies` | De-duplicated PE-level anomaly flags with severity |
+| `packed` | True when a packer name or high entropy was observed |
+| `capabilities` | Grouped API capabilities with severity and MITRE tags |
+| `suspicious_imports` | Flattened matched API names (legacy compatibility) |
+| `import_count` | Number of imported function names inspected |
+| `yara_matches` | Matching rules with severity, description, and MITRE tags |
+| `yara_rules`, `yara_error` | Loaded rule names and scan error, if any |
+| `warnings`, `pe_error` | Bounded diagnostics; malformed input does not panic |
 
 ## Scoring
 
-The deterministic component is capped at 100:
+The score is the sum of capped evidence, limited to 100:
 
-- `+70` when MalwareBazaar has a hit
-- `+20` for entropy above 7.2, `+10` for entropy above 6.8
-- up to `+20` from suspicious imports
+| Evidence | Points | Cap |
+|---|---:|---:|
+| MalwareBazaar hit | 70 | 70 |
+| YARA-X matches | 30 critical / 22 high / 12 medium / 5 low / 8 unknown | 45 |
+| API capabilities | severity weight per capability | 25 |
+| PE anomalies | severity per anomaly | 25 |
 
-The BM25 component compares extracted API names against three profiles:
-process injection, ransomware/file crypto, and stealer/HTTP exfiltration.
-
-The final score is `60% deterministic + 40% BM25`. A cloud hit forces at least
-`85`. Verdict thresholds are:
+A MalwareBazaar hit forces at least `85`.
 
 | Score | Verdict |
 |---:|---|
 | 70–100 | `MALICIOUS` |
-| 35–69 | `SUSPICIOUS / PACKED` |
-| 0–34 | `CLEAN`, or `UNKNOWN` if the cloud lookup failed |
+| 35–69 | `SUSPICIOUS` |
+| 0–34 | `CLEAN`, or `UNKNOWN` when threat intelligence failed/offline |
 
-Because BM25 normalization caps out near `0.51`, static-only scores top out
-around `44/100`. In practice, `MALICIOUS` requires a cloud hit or a very strong
-combination of static evidence. This behavior is intentional and should be
-covered by tests before changing thresholds.
+Every evidence item includes `source`, `title`, `detail`, `points`, and `mitre`,
+so a verdict can be explained line by line. Signed applications can legitimately
+import process, crypto, and network APIs; capabilities are evidence, not proof.
+
+## Windows Defender false positives
+
+A from-source `maturin develop` build runs from your virtual environment. Windows
+Defender may still flag `vipyrus.exe`, `vipyrus-gui.exe`, test binaries, or the
+built wheel because malware analysts and packers are common false-positive
+triggers. Options, in order of preference:
+
+1. **Use a release build.** Prefer the GitHub Actions executable artifact or a
+   wheel built by CI over an unpacked local build.
+2. **Add a narrow exclusion.** In Windows Security, exclude only the specific
+   ViPyrus folder or the `.venv` used for development — not a whole drive.
+3. **Submit the file for review.** Use Microsoft's
+   [false-positive form](https://www.microsoft.com/en-us/wdsi/filesubmission)
+   and reference the SHA-256.
+4. **Check the hash.** Verify the artifact hash against the CI build log before
+   trusting or excluding it.
+
+Do not disable Defender globally. To reduce false positives, do not download
+malware samples to the same machine you use for daily work; scan them in an
+isolated VM.
 
 ## Safety and limitations
 
 - Read-only analysis: the target is never executed.
-- PE inspection is capped at a 64 MiB prefix and bounded import counts.
-- Only 15 API names referenced by the built-in BM25 profiles are collected.
+- PE inspection is capped at a 64 MiB prefix and bounded section/import counts.
+- Section entropy reuses the same in-memory prefix; no extra full-file read.
+- YARA-X `scan_file` cannot be interrupted mid-scan. Cancellation is checked
+  before and after the YARA phase, and scans have a 120-second timeout.
 - Malformed PE data produces warnings or `pe_error`; it does not panic the scan.
-- MalwareBazaar queries send the SHA-256 hash, not the file contents.
-- Signed Windows binaries can legitimately import profile APIs; API matches alone
-  do not flip the verdict.
-- The current release does not persist a local cache, verify Authenticode
-  signatures, unpack installers, or emulate code.
+- MalwareBazaar queries send the SHA-256 hash, not file contents.
+- ViPyrus does not unpack installers, emulate code, or verify Authenticode
+  signatures, and it does not keep a local result cache.
 
 ## Testing
 
@@ -158,10 +249,16 @@ covered by tests before changing thresholds.
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
+
+python -m pip install pytest pytest-asyncio
+python -m pytest -q
 ```
 
-The Rust suite covers entropy, streaming SHA-256, progress, cancellation,
-bounded reads, non-PE input, and parsing the test executable as a real PE.
+The Rust suite covers streaming hashing, entropy, progress/cancel, bounded PE
+reads, section anomalies, capability normalization, and YARA-X compilation and
+matching. The Python suite covers evidence scoring, orchestrator forwarding and
+cancellation, `.env` precedence, and mocked MalwareBazaar responses (including
+timeouts, rate limits, rejected keys, and offline mode).
 
 ## License
 

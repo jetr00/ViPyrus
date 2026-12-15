@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "vipyrus"
-description = "Hybrid malware analysis with Rust-native PE inspection and Python heuristics"
+description = "Explainable malware triage with Rust-native PE analysis, YARA-X rules, and threat intelligence"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -13,7 +13,7 @@ authors = [{ name = "Vipyrus contributors" }]
 keywords = ["malware", "security", "pe", "static-analysis", "rust"]
 dependencies = [
     "httpx>=0.27",
-    "rank_bm25>=0.2.2",
+    "python-dotenv>=1.0",
 ]
 classifiers = [
     "Programming Language :: Rust",

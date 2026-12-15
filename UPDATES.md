@@ -14,25 +14,27 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Next session
 
-- [ ] **Config, cache, and threat-intel hardening** — auto-load `.env` from a
-      safe location, persist the cache under `%LOCALAPPDATA%\ViPyrus`, add SQLite
-      caching plus request retries/rate-limit handling, and keep offline/cache
-      fallback explicit.
-- [ ] **Release automation and docs** — add `ruff` to CI, add a PyInstaller GUI
-      `.exe` workflow, verify a clean-machine install, and document
-      Defender/SmartScreen false-positive reporting.
+- [ ] **Verify YARA-X platform support** — `yara-x` pulls `wasmtime` on
+      non-WASM targets. Confirm the generated `CI.yml` 32-bit/ARM wheel lanes
+      build, and prune targets that `wasmtime` cannot support.
 - [ ] **Publish `v0.1.0`** — after CI is green, tag `v0.1.0` and configure PyPI
       trusted publishing or `PYPI_API_TOKEN`.
-
-### Later
-
-- [ ] **BM25 Option B** — return every import from Rust, filter in Python, and
-      normalize A/W variants.
 - [ ] **Repo polish** — split `requirements.txt` into runtime/dev, add GitHub
       description/topics/screenshots, and optionally rename the local `pyrus`
       folder (requires recreating both venvs).
 
+### Later
+
+- [ ] **Optional result cache** — a SQLite cache was deliberately deferred; add
+      it only if repeated MalwareBazaar lookups become a workflow problem.
+
 ### Completed
+
+- [x] **Static-analysis v2** — completed 2026-12-15. Removed BM25 entirely,
+      added per-section entropy/anomalies, API capability mapping with MITRE
+      tags, bundled YARA-X rules with optional user rules, and an explainable
+      evidence-based verdict. Added 24 Rust tests and rewrote the Python suite;
+      added Windows executable and Linux/Windows CI jobs; rewrote the README.
 
 - [x] **Python progress and cancellation integration** — completed 2026-12-11.
       `analyze_target(file_path, progress=None)` forwards `ScanProgress` into
@@ -79,6 +81,31 @@ at the top of the work log, then commit and push so the other machines see it.
       in the wheel metadata.
 
 ## Work log
+
+### 2026-12-15 — static-analysis v2 and BM25 removal (WSL)
+
+- Removed `rank_bm25`, `bm25_engine.py`, BM25 scoring, imports, GUI rows, tests,
+  and documentation.
+- Rust: streamed SHA-256/entropy in 1 MiB chunks; bounded PE prefix parsing;
+  per-section entropy and anomaly flags; deduplicated anomalies; API capability
+  table with A/W normalization, severity weights, descriptions, and MITRE tags;
+  YARA-X 1.25 with bundled starter rules and optional user rules.
+- Report now includes `capabilities`, `sections`, `anomalies`, `packed`,
+  `import_count`, `yara_matches`, `yara_rules`, and `yara_error` while keeping
+  the legacy fields.
+- Python: `.env` loading from `VIPYRUS_ENV_FILE`, the data directory, or the
+  working directory; MalwareBazaar retries/timeouts/rate limits/offline mode;
+  explainable evidence scoring with per-source caps and a cloud-hit floor.
+- GUI: threat-intel reputation, whole-file/section entropy, API capabilities,
+  YARA-X matches, evidence breakdown, and optional rules selection.
+- CI: Linux + Windows Rust tests, Linux/Windows wheel + pytest matrix, and a
+  PyInstaller Windows executable workflow.
+- Added 24 Rust tests and rewrote the Python suite for scoring, orchestration,
+  configuration, and mocked threat-intel responses.
+- Local verification: `cargo fmt --check`, clippy with `-D warnings`, 24 Rust
+  tests, wheel build, and pytest all pass. The local Linux linker needed a
+  temporary `libpython3.12.so` symlink because the distro package lacks the
+  unversioned dev symlink; CI Python distributions provide it.
 
 ### 2026-12-11 — Python progress, cancel, and GUI lifecycle (WSL)
 

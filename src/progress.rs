@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use pyo3::prelude::*;
@@ -7,6 +8,7 @@ struct ProgressInner {
     done: AtomicU64,
     total: AtomicU64,
     cancelled: AtomicBool,
+    phase: Mutex<&'static str>,
 }
 
 #[pyclass(module = "vipyrus._native", skip_from_py_object)]
@@ -24,6 +26,7 @@ impl ScanProgress {
                 done: AtomicU64::new(0),
                 total: AtomicU64::new(0),
                 cancelled: AtomicBool::new(false),
+                phase: Mutex::new("idle"),
             }),
         }
     }
@@ -55,6 +58,16 @@ impl ScanProgress {
         self.inner.cancelled.load(Ordering::Relaxed)
     }
 
+    #[getter]
+    fn phase(&self) -> String {
+        self.inner
+            .phase
+            .lock()
+            .map(|phase| *phase)
+            .unwrap_or("unknown")
+            .to_string()
+    }
+
     pub(crate) fn cancel(&self) {
         self.inner.cancelled.store(true, Ordering::Relaxed);
     }
@@ -70,9 +83,19 @@ impl ScanProgress {
     pub(crate) fn is_cancelled(&self) -> bool {
         self.inner.cancelled.load(Ordering::Relaxed)
     }
+    pub(crate) fn set_phase(&self, phase: &'static str) {
+        if let Ok(mut current) = self.inner.phase.lock() {
+            *current = phase;
+        }
+    }
     pub(crate) fn finish(&self) {
-        let total = self.inner.total.load(Ordering::Relaxed);
+        let mut total = self.inner.total.load(Ordering::Relaxed);
+        if total == 0 {
+            total = 1;
+            self.inner.total.store(total, Ordering::Relaxed);
+        }
         self.inner.done.store(total, Ordering::Relaxed);
+        self.set_phase("done");
     }
 }
 
@@ -102,5 +125,22 @@ mod tests {
         progress.cancel();
         assert!(progress.cancelled());
         assert!(progress.is_cancelled());
+    }
+
+    #[test]
+    fn phase_moves_from_idle_to_done() {
+        let progress = ScanProgress::new();
+        assert_eq!(progress.phase(), "idle");
+        progress.set_phase("hashing");
+        assert_eq!(progress.phase(), "hashing");
+        progress.finish();
+        assert_eq!(progress.phase(), "done");
+    }
+
+    #[test]
+    fn empty_scan_finishes_at_one_hundred_percent() {
+        let progress = ScanProgress::new();
+        progress.finish();
+        assert_eq!(progress.percent(), 100.0);
     }
 }

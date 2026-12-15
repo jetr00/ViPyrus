@@ -8,7 +8,7 @@ use crate::progress::ScanProgress;
 
 const HASH_CHUNK: usize = 1024 * 1024;
 
-fn entropy_from_counts(counts: &[u64; 256], total: u64) -> f64 {
+pub(crate) fn entropy_from_counts(counts: &[u64; 256], total: u64) -> f64 {
     if total == 0 {
         return 0.0;
     }
@@ -26,6 +26,14 @@ fn entropy_from_counts(counts: &[u64; 256], total: u64) -> f64 {
     entropy
 }
 
+pub(crate) fn entropy_from_bytes(bytes: &[u8]) -> f64 {
+    let mut counts = [0u64; 256];
+    for &byte in bytes {
+        counts[byte as usize] += 1;
+    }
+    entropy_from_counts(&counts, bytes.len() as u64)
+}
+
 pub(crate) fn hash_and_entropy(
     path: &Path,
     progress: Option<&ScanProgress>,
@@ -34,7 +42,8 @@ pub(crate) fn hash_and_entropy(
     let file_size = file.metadata()?.len();
 
     if let Some(p) = progress {
-        p.set_total(file_size);
+        p.set_phase("hashing");
+        p.set_total(file_size.saturating_mul(2));
     }
 
     let mut reader = BufReader::with_capacity(HASH_CHUNK, file);
@@ -51,10 +60,10 @@ pub(crate) fn hash_and_entropy(
             Err(e) => return Err(e.into()),
         };
 
-        if let Some(p) = progress {
-            if p.is_cancelled() {
-                return Err(ScanError::Cancelled);
-            }
+        if let Some(p) = progress
+            && p.is_cancelled()
+        {
+            return Err(ScanError::Cancelled);
         }
 
         hasher.update(&buf[..n]);
@@ -89,6 +98,13 @@ mod tests {
     #[test]
     fn empty_entropy_is_zero() {
         assert_eq!(entropy_from_counts(&[0u64; 256], 0), 0.0);
+    }
+
+    #[test]
+    fn byte_entropy_matches_count_entropy() {
+        let bytes: Vec<u8> = (0..=255u8).collect();
+        assert!((entropy_from_bytes(&bytes) - 8.0).abs() < 1e-9);
+        assert_eq!(entropy_from_bytes(b""), 0.0);
     }
 
     #[test]

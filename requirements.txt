@@ -4,7 +4,7 @@
 
 # ---- Runtime ----
 httpx>=0.27
-rank_bm25>=0.2.2
+python-dotenv>=1.0
 
 # ---- GUI ----
 PySide6>=6.6
