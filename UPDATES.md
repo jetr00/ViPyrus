@@ -14,9 +14,10 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Next session
 
-- [ ] **Publish `v0.1.0`** — local release prep is complete. Review the release
-      artifacts, commit, tag `v0.1.0`, create the GitHub Release, upload the
-      artifacts and `SHA256SUMS.txt`, and publish to PyPI manually when ready.
+- [ ] **Publish `v0.1.0`** — local release prep and the privacy audit are
+      complete. Review the rebuilt artifacts, tag `v0.1.0`, create the GitHub
+      Release, and upload the five artifacts plus `SHA256SUMS.txt`. GitHub
+      Releases only; do not upload to PyPI.
 - [ ] **Repo polish** — split `requirements.txt` into runtime/dev, add GitHub
       description/topics/screenshots, and optionally rename the local `pyrus`
       folder (requires recreating both venvs).
@@ -28,6 +29,11 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Completed
 
+- [x] **Release privacy audit** — completed 2026-12-17. Audited tracked files,
+      18 commits, and release artifacts; rewrote commit emails to GitHub
+      noreply; recreated the private GitHub repository to drop legacy PR refs;
+      disabled maturin SBOM generation; rebuilt wheels and Windows bundles with
+      remapped build paths; regenerated `dist/SHA256SUMS.txt`.
 - [x] **v0.1.0 local release prep** — completed 2026-12-17. Verified version and
       metadata, built the sdist and Linux/Windows wheels with `--locked`, built
       Windows CLI/GUI PyInstaller bundles, tested clean wheel installs and
@@ -100,6 +106,25 @@ at the top of the work log, then commit and push so the other machines see it.
       in the wheel metadata.
 
 ## Work log
+
+### 2026-12-17 — release privacy audit and artifact rebuild (WSL/Windows)
+
+- Audited all 33 tracked files, all 18 commits, commit metadata, `.env.example`,
+  historical workflows, and release archives for secrets and personal data.
+  Gitleaks found no leaks in history, tracked files, or extracted artifacts;
+  the local `.env` key value did not appear in any Git object, tracked file, or
+  release artifact. Only the placeholder `.env.example` and historical workflow
+  secret references contained key-like names.
+- Rewrote all 18 commit author/committer emails from the personal Gmail address
+  to `206045602+jetr00@users.noreply.github.com` and force-pushed `main`.
+  Old Dependabot PR refs still exposed the pre-rewrite commits, so the private
+  GitHub repository was deleted and recreated before pushing the clean history.
+- Added `[tool.maturin.sbom]` with `rust = false` and `auditwheel = false` so
+  generated wheels do not embed absolute build-machine paths.
+- Rebuilt the sdist, Linux/Windows wheels, and Windows CLI/GUI bundles from
+  clean source copies with `--remap-path-prefix` for Cargo registry, toolchain,
+  and project paths; regenerated `dist/SHA256SUMS.txt`; re-audited every
+  artifact and verified fresh installs, offline scans, and bundle smoke tests.
 
 ### 2026-12-15 — static-analysis v2 and BM25 removal (WSL)
 
