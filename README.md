@@ -260,6 +260,22 @@ matching. The Python suite covers evidence scoring, orchestrator forwarding and
 cancellation, `.env` precedence, and mocked MalwareBazaar responses (including
 timeouts, rate limits, rejected keys, and offline mode).
 
+## Security
+
+Never commit `.env` or real API keys. Report suspected vulnerabilities privately
+using the process in [SECURITY.md](SECURITY.md).
+
+The Security workflow runs secret scanning and dependency audits. To run the
+dependency audits locally:
+
+```powershell
+cargo install cargo-audit --locked
+cargo audit
+
+python -m pip install pip-audit
+python -m pip_audit --strict -r requirements.txt
+```
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
