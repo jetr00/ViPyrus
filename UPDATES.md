@@ -14,11 +14,9 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Next session
 
-- [ ] **Verify YARA-X platform support** — `yara-x` pulls `wasmtime` on
-      non-WASM targets. Confirm the generated `CI.yml` 32-bit/ARM wheel lanes
-      build, and prune targets that `wasmtime` cannot support.
-- [ ] **Publish `v0.1.0`** — after CI is green, tag `v0.1.0` and configure PyPI
-      trusted publishing or `PYPI_API_TOKEN`.
+- [ ] **Publish `v0.1.0`** — run local checks, build the wheel/sdist and optional
+      Windows executables, tag `v0.1.0`, and upload artifacts to GitHub Releases.
+      Publish to PyPI manually when ready.
 - [ ] **Repo polish** — split `requirements.txt` into runtime/dev, add GitHub
       description/topics/screenshots, and optionally rename the local `pyrus`
       folder (requires recreating both venvs).
@@ -29,6 +27,11 @@ at the top of the work log, then commit and push so the other machines see it.
       it only if repeated MalwareBazaar lookups become a workflow problem.
 
 ### Completed
+
+- [x] **Lean release cleanup** — completed 2026-12-17. Removed GitHub Actions
+      workflows and Dependabot configuration so the repository cannot trigger
+      billed Actions runs. Kept the product code, local tests, Ruff, coverage,
+      and security documentation.
 
 - [x] **Code quality and PE test coverage** — completed 2026-12-17. Added
       Ruff lint/format checks, pytest coverage reporting with CI artifacts,

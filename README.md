@@ -51,7 +51,7 @@ evidence with MalwareBazaar reputation into a verdict where every point is shown
 | Configuration | `python/vipyrus/config.py` | `.env` discovery and per-user data directory |
 | Rules | `rules/vipyrus_starter.yar` | Bundled YARA-X starter rules |
 | GUI | `python/vipyrus/gui.py` | File/rules selection, worker thread, progress/cancel, results |
-| Packaging | `packaging/`, `.github/workflows/` | Windows executables, wheels, tests |
+| Packaging | `packaging/`, `pyproject.toml` | PyInstaller entry points, wheels, and package metadata |
 
 The Rust extension is exposed as `vipyrus._native` and re-exported from
 `vipyrus`. The native entry point is:
@@ -217,15 +217,15 @@ Defender may still flag `vipyrus.exe`, `vipyrus-gui.exe`, test binaries, or the
 built wheel because malware analysts and packers are common false-positive
 triggers. Options, in order of preference:
 
-1. **Use a release build.** Prefer the GitHub Actions executable artifact or a
-   wheel built by CI over an unpacked local build.
+1. **Use a release build.** Prefer a wheel from an official release or a
+   locally built wheel/executable over an unpacked debug build.
 2. **Add a narrow exclusion.** In Windows Security, exclude only the specific
    ViPyrus folder or the `.venv` used for development — not a whole drive.
 3. **Submit the file for review.** Use Microsoft's
    [false-positive form](https://www.microsoft.com/en-us/wdsi/filesubmission)
    and reference the SHA-256.
-4. **Check the hash.** Verify the artifact hash against the CI build log before
-   trusting or excluding it.
+4. **Check the hash.** Record the SHA-256 of the artifact you built or
+   downloaded before trusting or excluding it.
 
 Do not disable Defender globally. To reduce false positives, do not download
 malware samples to the same machine you use for daily work; scan them in an
@@ -269,8 +269,7 @@ rejected keys, and offline mode).
 Never commit `.env` or real API keys. Report suspected vulnerabilities privately
 using the process in [SECURITY.md](SECURITY.md).
 
-The Security workflow runs secret scanning and dependency audits. To run the
-dependency audits locally:
+To run the dependency audits locally:
 
 ```powershell
 cargo install cargo-audit --locked

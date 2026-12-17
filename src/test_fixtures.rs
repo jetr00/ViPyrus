@@ -1,6 +1,6 @@
 //! Test-only builders for small, valid PE files.
 //!
-//! These fixtures keep PE parsing coverage available on Linux CI without
+//! These fixtures keep PE parsing coverage available on Linux without
 //! committing an executable sample or depending on the host interpreter.
 
 const PE_OFFSET: usize = 0x80;

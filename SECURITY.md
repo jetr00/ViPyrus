@@ -31,7 +31,7 @@ In scope:
 - Vulnerabilities in Python code, including unsafe handling of threat
   intelligence responses or user-supplied YARA rules.
 - Dependency vulnerabilities that affect ViPyrus users.
-- Release or CI integrity issues.
+- Release artifact integrity issues.
 
 Out of scope:
 
@@ -43,6 +43,5 @@ Out of scope:
 
 ## Dependency checks
 
-The Security workflow runs gitleaks, `cargo audit`, and `pip-audit` on pushes,
-pull requests, and a weekly schedule. See the Security section of
-[README.md](README.md) for commands to run the audits locally.
+Run gitleaks, `cargo audit`, and `pip-audit` locally when updating dependencies.
+See the Security section of [README.md](README.md) for local audit commands.
