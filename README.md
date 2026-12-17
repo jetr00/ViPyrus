@@ -86,6 +86,45 @@ warnings, pe_error
 - A free [abuse.ch](https://auth.abuse.ch/) key for MalwareBazaar lookups
   (optional; static analysis works without it)
 
+## Install a release build
+
+Prebuilt artifacts are attached to the GitHub Releases page. The same files are
+produced locally in `dist/` (gitignored). Always compare downloads with
+`SHA256SUMS.txt`.
+
+### Windows executables (x64)
+
+1. Download `vipyrus-0.1.0-windows-cli-x64.zip` and/or
+   `vipyrus-0.1.0-windows-gui-x64.zip`.
+2. Verify the archive in PowerShell against `SHA256SUMS.txt`:
+
+   ```powershell
+   Get-FileHash .\vipyrus-0.1.0-windows-cli-x64.zip -Algorithm SHA256
+   ```
+
+3. Extract the archive, then run `vipyrus\vipyrus.exe --help` or launch
+   `ViPyrus-GUI\ViPyrus-GUI.exe`.
+
+These are one-folder PyInstaller builds, so keep each extracted folder intact.
+They are unsigned; see
+[Windows Defender false positives](#windows-defender-false-positives).
+
+### Python wheels and source distribution
+
+Choose the wheel matching your OS and install it:
+
+```powershell
+# Windows x64
+python -m pip install .\vipyrus-0.1.0-cp310-abi3-win_amd64.whl
+
+# Linux x86-64 (glibc 2.34 or newer)
+python -m pip install ./vipyrus-0.1.0-cp310-abi3-manylinux_2_34_x86_64.whl
+```
+
+The wheels support CPython 3.10 and newer. To use the Python GUI entry point,
+install `PySide6>=6.6` as well. The `.tar.gz` source distribution builds the
+Rust extension from source and requires Rust 1.95 or newer.
+
 ## Install from source
 
 ```powershell

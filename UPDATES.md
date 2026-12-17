@@ -14,9 +14,9 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Next session
 
-- [ ] **Publish `v0.1.0`** — run local checks, build the wheel/sdist and optional
-      Windows executables, tag `v0.1.0`, and upload artifacts to GitHub Releases.
-      Publish to PyPI manually when ready.
+- [ ] **Publish `v0.1.0`** — local release prep is complete. Review the release
+      artifacts, commit, tag `v0.1.0`, create the GitHub Release, upload the
+      artifacts and `SHA256SUMS.txt`, and publish to PyPI manually when ready.
 - [ ] **Repo polish** — split `requirements.txt` into runtime/dev, add GitHub
       description/topics/screenshots, and optionally rename the local `pyrus`
       folder (requires recreating both venvs).
@@ -27,6 +27,12 @@ at the top of the work log, then commit and push so the other machines see it.
       it only if repeated MalwareBazaar lookups become a workflow problem.
 
 ### Completed
+
+- [x] **v0.1.0 local release prep** — completed 2026-12-17. Verified version and
+      metadata, built the sdist and Linux/Windows wheels with `--locked`, built
+      Windows CLI/GUI PyInstaller bundles, tested clean wheel installs and
+      offline CLI scans on Linux and Windows, smoke-tested the Windows CLI and
+      GUI bundles, and generated `dist/SHA256SUMS.txt`.
 
 - [x] **Lean release cleanup** — completed 2026-12-17. Removed GitHub Actions
       workflows and Dependabot configuration so the repository cannot trigger
