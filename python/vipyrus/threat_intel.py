@@ -142,6 +142,5 @@ def _parse_response(response: httpx.Response) -> dict:
         return _error(f"MalwareBazaar rejected the API key ({query_status})")
 
     return _error(
-        "MalwareBazaar returned unexpected status: "
-        f"{query_status or 'unknown'}"
+        f"MalwareBazaar returned unexpected status: {query_status or 'unknown'}"
     )

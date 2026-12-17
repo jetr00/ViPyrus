@@ -1,7 +1,6 @@
 import pytest
 
-from vipyrus import ScanCancelled, ScanProgress
-from vipyrus import orchestrator
+from vipyrus import ScanCancelled, ScanProgress, orchestrator
 
 
 def static_report():

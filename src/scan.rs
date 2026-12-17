@@ -154,7 +154,27 @@ pub(crate) fn scan_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_fixtures::minimal_pe;
     use std::io::Write;
+
+    #[test]
+    fn scans_synthetic_pe_with_capability_imports() {
+        let mut file = tempfile::NamedTempFile::new().unwrap();
+        file.write_all(&minimal_pe(false)).unwrap();
+
+        let report = scan_file(file.path(), None, None).unwrap();
+
+        assert!(report.is_pe);
+        assert!(!report.is_64bit);
+        assert_eq!(report.sections.len(), 1);
+        assert_eq!(report.import_count, 2);
+        assert_eq!(report.capabilities.len(), 1);
+        assert_eq!(report.capabilities[0].category, "Process Injection");
+        assert_eq!(report.capabilities[0].severity, 9);
+        assert!(!report.packed);
+        assert!(report.pe_error.is_none());
+        assert!(report.warnings.is_empty());
+    }
 
     #[test]
     fn scans_non_pe_file() {

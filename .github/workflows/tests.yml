@@ -58,7 +58,7 @@ jobs:
 
       - name: Build wheel
         run: |
-          python -m pip install --upgrade pip maturin pytest pytest-asyncio
+          python -m pip install --upgrade pip maturin pytest pytest-asyncio pytest-cov
           maturin build --release --locked --out dist
 
       - name: Install wheel and run Python tests
@@ -66,4 +66,28 @@ jobs:
         run: |
           python -m pip install --force-reinstall dist/*.whl
           python -m pip check
-          python -m pytest -q
+          python -m pytest -q --cov=vipyrus --cov-report=term-missing --cov-report=xml
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: coverage.xml
+
+  python-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Ruff
+        run: python -m pip install --upgrade pip "ruff>=0.9,<1.0"
+
+      - name: Ruff lint
+        run: ruff check python tests packaging
+
+      - name: Ruff format check
+        run: ruff format --check python tests packaging

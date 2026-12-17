@@ -78,9 +78,7 @@ async def test_missing_key_returns_configuration_error(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_api_key_can_be_loaded_from_dotenv(
-    monkeypatch, tmp_path, fake_client
-):
+async def test_api_key_can_be_loaded_from_dotenv(monkeypatch, tmp_path, fake_client):
     monkeypatch.delenv("ABUSE_CH_API_KEY", raising=False)
     env_file = tmp_path / "dotenv.env"
     env_file.write_text("ABUSE_CH_API_KEY=dotenv-key\n", encoding="utf-8")

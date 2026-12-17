@@ -511,6 +511,7 @@ fn push_warning(warnings: &mut Vec<String>, message: impl Into<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_fixtures::minimal_pe;
 
     fn section_with(
         name: &str,
@@ -534,6 +535,73 @@ mod tests {
     #[test]
     fn rejects_non_pe_input() {
         assert!(parse_pe(b"this is not a PE file").is_err());
+    }
+
+    #[test]
+    fn parses_minimal_pe_with_imports() {
+        let info = parse_pe(&minimal_pe(false)).expect("synthetic PE should parse");
+
+        assert!(!info.is_64);
+        assert_eq!(info.machine, 0x14c);
+        assert_eq!(info.subsystem, 3);
+        assert_eq!(info.entry_point, 0x1000);
+        assert_eq!(info.sections.len(), 1);
+        assert_eq!(info.sections[0].name, ".text");
+        assert!(info.sections[0].entropy.is_some());
+        assert_eq!(info.import_count, 2);
+        assert_eq!(
+            info.suspicious_imports
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            vec!["VirtualAllocEx", "WriteProcessMemory"]
+        );
+        assert_eq!(info.capabilities.len(), 1);
+
+        let capability = &info.capabilities[0];
+        assert_eq!(capability.category, "Process Injection");
+        assert_eq!(capability.severity, 9);
+        assert_eq!(capability.mitre, vec!["T1055"]);
+        assert_eq!(
+            capability.apis,
+            vec![
+                "VirtualAllocEx".to_string(),
+                "WriteProcessMemory".to_string()
+            ]
+        );
+        assert!(!info.packed);
+        assert!(info.anomalies.is_empty());
+        assert!(info.warnings.is_empty());
+    }
+
+    #[test]
+    fn parses_minimal_packed_pe() {
+        let info = parse_pe(&minimal_pe(true)).expect("synthetic packed PE should parse");
+
+        assert!(info.packed);
+        assert_eq!(info.sections.len(), 2);
+        let packed = info
+            .sections
+            .iter()
+            .find(|section| section.name == ".packed")
+            .expect("packed section should be present");
+        assert!(packed.entropy.is_some_and(|value| value > 7.2));
+        assert_eq!(
+            packed.characteristics & (IMAGE_SCN_MEM_WRITE | IMAGE_SCN_MEM_EXECUTE),
+            IMAGE_SCN_MEM_WRITE | IMAGE_SCN_MEM_EXECUTE
+        );
+        for code in [
+            "high_entropy_section",
+            "writable_executable_section",
+            "suspicious_section_name",
+        ] {
+            assert!(
+                info.anomalies.iter().any(|anomaly| anomaly.code == code),
+                "missing anomaly {code}"
+            );
+        }
+        assert_eq!(info.import_count, 2);
+        assert_eq!(info.capabilities.len(), 1);
     }
 
     #[test]

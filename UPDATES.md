@@ -30,6 +30,16 @@ at the top of the work log, then commit and push so the other machines see it.
 
 ### Completed
 
+- [x] **Code quality and PE test coverage** — completed 2026-12-17. Added
+      Ruff lint/format checks, pytest coverage reporting with CI artifacts,
+      and synthetic PE32 fixtures covering sections, imports, capability
+      mapping, and packed-section anomalies on Linux and Windows.
+
+- [x] **Security baseline** — completed 2026-12-17. Added the Security workflow
+      (gitleaks, cargo audit, pip-audit), Dependabot configuration,
+      `SECURITY.md`, `--locked` Cargo/maturin builds, and SHA-256 checksum
+      manifests for release artifacts.
+
 - [x] **Static-analysis v2** — completed 2026-12-15. Removed BM25 entirely,
       added per-section entropy/anomalies, API capability mapping with MITRE
       tags, bundled YARA-X rules with optional user rules, and an explainable

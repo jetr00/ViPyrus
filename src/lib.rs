@@ -6,6 +6,9 @@ mod progress;
 mod scan;
 mod yara;
 
+#[cfg(test)]
+mod test_fixtures;
+
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use std::path::PathBuf;

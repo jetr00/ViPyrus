@@ -32,7 +32,9 @@ def test_cloud_hit_forces_malicious_and_floor():
 
     assert scoring["verdict"] == "MALICIOUS"
     assert scoring["final_score"] >= 85
-    assert any(item["title"] == "Known-malware verdict floor" for item in scoring["evidence"])
+    assert any(
+        item["title"] == "Known-malware verdict floor" for item in scoring["evidence"]
+    )
 
 
 def test_yara_severity_contributes_and_is_capped():
@@ -50,7 +52,9 @@ def test_yara_severity_contributes_and_is_capped():
     assert scoring["source_scores"]["yara"] == 45
     assert scoring["final_score"] == 45
     assert scoring["verdict"] == "SUSPICIOUS"
-    yara_evidence = next(item for item in scoring["evidence"] if item["source"] == "yara")
+    yara_evidence = next(
+        item for item in scoring["evidence"] if item["source"] == "yara"
+    )
     assert "rule_a" in yara_evidence["detail"]
     assert "T1055" in yara_evidence["mitre"]
 

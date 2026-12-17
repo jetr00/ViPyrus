@@ -13,7 +13,10 @@ def test_non_pe_report_and_progress(tmp_path):
     progress = ScanProgress()
     report = inspect_file(str(sample), progress)
 
-    assert report["sha256"] == "92c80097b13732024091ec3485c429327725539b2c230ebbf348712ef809e842"
+    assert (
+        report["sha256"]
+        == "92c80097b13732024091ec3485c429327725539b2c230ebbf348712ef809e842"
+    )
     assert report["file_size"] == 8
     assert report["is_pe"] is False
     assert report["is_64bit"] is False
@@ -63,7 +66,9 @@ rule vipyrus_python_integration
     assert report["yara_error"] is None
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="PE test uses the Windows interpreter")
+@pytest.mark.skipif(
+    sys.platform != "win32", reason="PE test uses the Windows interpreter"
+)
 def test_current_interpreter_is_a_pe():
     report = inspect_file(sys.executable)
 

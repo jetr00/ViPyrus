@@ -94,7 +94,7 @@ def _yara_evidence(matches: list[dict]) -> tuple[int, dict | None]:
         severity = str(match.get("severity", "unknown")).lower()
         points = YARA_SEVERITY_POINTS.get(severity, YARA_SEVERITY_POINTS["unknown"])
         total += points
-        details.append(f'{match.get("rule", "unknown rule")} ({severity})')
+        details.append(f"{match.get('rule', 'unknown rule')} ({severity})")
         for technique in match.get("mitre", []):
             if technique not in mitre:
                 mitre.append(technique)
@@ -168,9 +168,7 @@ def calculate_threat_score(static_data: dict, cloud_data: dict) -> dict:
     if capability_item is not None:
         evidence.append(capability_item)
 
-    anomaly_score, anomaly_item = _anomaly_evidence(
-        static_data.get("anomalies", [])
-    )
+    anomaly_score, anomaly_item = _anomaly_evidence(static_data.get("anomalies", []))
     if anomaly_item is not None:
         evidence.append(anomaly_item)
 
@@ -196,9 +194,7 @@ def calculate_threat_score(static_data: dict, cloud_data: dict) -> dict:
         reason = f"Evidence score {final_score} is at or above {MALICIOUS_THRESHOLD}."
     elif final_score >= SUSPICIOUS_THRESHOLD:
         verdict = "SUSPICIOUS"
-        reason = (
-            f"Evidence score {final_score} is at or above {SUSPICIOUS_THRESHOLD}."
-        )
+        reason = f"Evidence score {final_score} is at or above {SUSPICIOUS_THRESHOLD}."
     elif cloud_state in {"error", "offline"}:
         verdict = "UNKNOWN"
         reason = (
@@ -256,11 +252,11 @@ async def analyze_target(
 def _format_cloud(cloud_data: dict) -> str:
     state = fn_cloud_state(cloud_data)
     if state == "hit":
-        return f'{cloud_data.get("signature", "Known malware")} (hit)'
+        return f"{cloud_data.get('signature', 'Known malware')} (hit)"
     if state == "offline":
         return cloud_data.get("status", "Offline mode: lookup skipped")
     if state == "error":
-        return f'UNAVAILABLE - {cloud_data.get("error", "unknown error")}'
+        return f"UNAVAILABLE - {cloud_data.get('error', 'unknown error')}"
     return cloud_data.get("status", "No match")
 
 
@@ -276,7 +272,7 @@ def _format_sections(sections: list[dict]) -> list[str]:
         for anomaly in section.get("anomalies", []):
             flags.append(anomaly.get("code", "anomaly"))
         suffix = f" [{', '.join(flags)}]" if flags else ""
-        lines.append(f'{section.get("name", "?")}: {value}{suffix}')
+        lines.append(f"{section.get('name', '?')}: {value}{suffix}")
     return lines
 
 
@@ -313,14 +309,14 @@ def _print_report(target: str, report: dict) -> None:
         print("YARA-X matches:")
         for match in yara_matches:
             print(
-                f'  {match.get("rule", "?")} '
-                f'({match.get("severity", "unknown")}): '
-                f'{match.get("description", "")}'
+                f"  {match.get('rule', '?')} "
+                f"({match.get('severity', 'unknown')}): "
+                f"{match.get('description', '')}"
             )
 
     print("Evidence:")
     for item in scoring["evidence"]:
-        print(f'  +{item["points"]:>2}  {item["title"]}: {item["detail"]}')
+        print(f"  +{item['points']:>2}  {item['title']}: {item['detail']}")
 
     print(f"VERDICT:              {scoring['verdict']} ({scoring['final_score']}/100)")
     print(f"Reason:               {scoring['verdict_reason']}")
@@ -349,15 +345,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        report = asyncio.run(
-            analyze_target(args.target, rules_path=args.rules)
-        )
+        report = asyncio.run(analyze_target(args.target, rules_path=args.rules))
     except ScanCancelled:
         print("Analysis cancelled.", file=sys.stderr)
-        raise SystemExit(130)
+        raise SystemExit(130) from None
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
-        raise SystemExit(2)
+        raise SystemExit(2) from None
 
     _print_report(args.target, report)
     return 0

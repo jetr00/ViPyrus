@@ -1,6 +1,7 @@
 import asyncio
 import os
 import sys
+
 from PySide6.QtCore import QThread, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
 from ._native import ScanCancelled, ScanProgress
 from .config import load_env
 from .orchestrator import analyze_target
@@ -219,13 +221,13 @@ class MainWindow(QMainWindow):
 
         if cloud_state == "hit":
             reputation = (
-                f'{cloud.get("signature", "Known malware")} '
-                f'(reporter: {cloud.get("reporter", "N/A")})'
+                f"{cloud.get('signature', 'Known malware')} "
+                f"(reporter: {cloud.get('reporter', 'N/A')})"
             )
         elif cloud_state == "offline":
             reputation = cloud.get("status", "Offline mode: lookup skipped")
         elif cloud_state == "error":
-            reputation = f'Unavailable - {cloud.get("error", "unknown error")}'
+            reputation = f"Unavailable - {cloud.get('error', 'unknown error')}"
         else:
             reputation = cloud.get("status", "No MalwareBazaar match")
 
@@ -237,11 +239,10 @@ class MainWindow(QMainWindow):
             else:
                 entropy_text = f"entropy {float(entropy):.2f}"
             anomalies = ", ".join(
-                item.get("code", "anomaly")
-                for item in section.get("anomalies", [])
+                item.get("code", "anomaly") for item in section.get("anomalies", [])
             )
             suffix = f" [{anomalies}]" if anomalies else ""
-            section_lines.append(f'{section.get("name", "?")}: {entropy_text}{suffix}')
+            section_lines.append(f"{section.get('name', '?')}: {entropy_text}{suffix}")
 
         capability_lines = []
         for capability in static.get("capabilities", []):
@@ -249,14 +250,14 @@ class MainWindow(QMainWindow):
             suffix = f" [{mitre}]" if mitre else ""
             apis = ", ".join(capability.get("apis", []))
             capability_lines.append(
-                f'{capability.get("category", "?")}{suffix}: {apis}'
+                f"{capability.get('category', '?')}{suffix}: {apis}"
             )
 
         yara_lines = []
         for match in static.get("yara_matches", []):
             yara_lines.append(
-                f'{match.get("rule", "?")} ({match.get("severity", "unknown")}): '
-                f'{match.get("description", "")}'
+                f"{match.get('rule', '?')} ({match.get('severity', 'unknown')}): "
+                f"{match.get('description', '')}"
             )
 
         anomaly_lines = [
@@ -264,17 +265,17 @@ class MainWindow(QMainWindow):
             for anomaly in static.get("anomalies", [])
         ]
         evidence_lines = [
-            f'+{item.get("points", 0)} {item.get("title", "Evidence")}: '
-            f'{item.get("detail", "")}'
+            f"+{item.get('points', 0)} {item.get('title', 'Evidence')}: "
+            f"{item.get('detail', '')}"
             for item in score.get("evidence", [])
         ]
 
         rows = [
             ("Verdict", score.get("verdict", "UNKNOWN")),
-            ("Combined threat", f'{score.get("final_score", 0)}%'),
+            ("Combined threat", f"{score.get('final_score', 0)}%"),
             ("Reason", score.get("verdict_reason", "")),
             ("Threat Intel Reputation", reputation),
-            ("Whole-file entropy", f'{static.get("entropy", 0.0):.2f} / 8.0'),
+            ("Whole-file entropy", f"{static.get('entropy', 0.0):.2f} / 8.0"),
             ("Packed/anomalous PE", "Yes" if static.get("packed") else "No"),
             ("PE anomalies", "\n".join(anomaly_lines) if anomaly_lines else "None"),
             (
@@ -294,7 +295,7 @@ class MainWindow(QMainWindow):
                 "\n".join(evidence_lines) if evidence_lines else "None",
             ),
             ("SHA-256", static.get("sha256", "")),
-            ("File size", f'{static.get("file_size", 0):,} bytes'),
+            ("File size", f"{static.get('file_size', 0):,} bytes"),
             ("PE file", "Yes" if static.get("is_pe") else "No"),
             ("64-bit", "Yes" if static.get("is_64bit") else "No"),
             (
@@ -316,9 +317,9 @@ class MainWindow(QMainWindow):
 
         self.table.resizeRowsToContents()
         self.statusBar().showMessage(
-            f'Analysis complete - {score.get("final_score", 0)}% '
-            f'[{score.get("verdict", "UNKNOWN")}]'
-            f'  (cloud: {cloud_state})'
+            f"Analysis complete - {score.get('final_score', 0)}% "
+            f"[{score.get('verdict', 'UNKNOWN')}]"
+            f"  (cloud: {cloud_state})"
         )
 
         self.progress.setValue(100)

@@ -247,18 +247,22 @@ isolated VM.
 
 ```powershell
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
 
-python -m pip install pytest pytest-asyncio
-python -m pytest -q
+python -m pip install pytest pytest-asyncio pytest-cov ruff
+ruff check python tests packaging
+ruff format --check python tests packaging
+python -m pytest -q --cov=vipyrus --cov-report=term-missing
 ```
 
 The Rust suite covers streaming hashing, entropy, progress/cancel, bounded PE
 reads, section anomalies, capability normalization, and YARA-X compilation and
-matching. The Python suite covers evidence scoring, orchestrator forwarding and
-cancellation, `.env` precedence, and mocked MalwareBazaar responses (including
-timeouts, rate limits, rejected keys, and offline mode).
+matching. It also builds minimal PE32 fixtures in memory, so section, import,
+capability, and packed-section paths run on Linux as well as Windows. The Python
+suite covers evidence scoring, orchestrator forwarding and cancellation, `.env`
+precedence, and mocked MalwareBazaar responses (including timeouts, rate limits,
+rejected keys, and offline mode).
 
 ## Security
 
